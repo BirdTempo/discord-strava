@@ -36,7 +36,15 @@ async function route(req: Request, env: Env, ctx: ExecutionContext) {
   if (path === "/discord" && req.method === "POST")
     return interact(env, req, ctx);
   if (path.startsWith("/hooks/")) return hook(env, url, req);
-  if (path === "/connect" && get) return connect(url.searchParams);
+  if (path === "/connect" && get) {
+    if (!url.searchParams.get("state") || !url.searchParams.get("scope"))
+      return message(
+        "Start in Discord",
+        "Use /pace connect in a direct message with Pacebird. Select Continue in the latest reply. The code requires that specific link.",
+        400,
+      );
+    return connect(url.searchParams);
+  }
   if (path === "/connect" && req.method === "POST") return authorize(env, req);
   if (path === "/oauth/callback" && req.method === "GET") {
     await callback(env, req);
@@ -62,7 +70,13 @@ export default {
     }
     const headers = new Headers(result.headers);
     headers.set("Cache-Control", "no-store");
-    headers.set("Referrer-Policy", "no-referrer");
+    // A browser sends Origin: null for a form POST under no-referrer.
+    // Keep the query private and suppress the referrer again on the redirect.
+    const form =
+      (req.method === "GET" || req.method === "HEAD") &&
+      new URL(req.url).pathname === "/connect" &&
+      result.ok;
+    headers.set("Referrer-Policy", form ? "strict-origin" : "no-referrer");
     headers.set("X-Content-Type-Options", "nosniff");
     headers.set(
       "Content-Security-Policy",

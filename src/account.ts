@@ -81,7 +81,9 @@ export async function begin(env: Env, uid: string, level: string) {
 }
 export async function authorize(env: Env, request: Request) {
   if (request.headers.get("origin") !== env.PUBLIC_URL)
-    throw new Notice("Open the link from Discord again.");
+    throw new Notice(
+      "Your browser hid or changed the request origin. Open the latest Discord link in your regular browser. Enter the code there.",
+    );
   const form = new URLSearchParams(await read(request, 2048));
   const pin = form.get("pin")?.trim().toLowerCase();
   const state = form.get("state"),

@@ -148,3 +148,54 @@ test("webhook handshake and deauthorization require the private path", async (t)
   assert.equal(await account(e, "9"), null);
   assert.equal((await send(path, "athlete")).status, 200);
 });
+
+test("the browser can submit the code without exposing the link to Strava", async () => {
+  const e = env();
+  const { pin, url } = await begin(e, "9", "basic");
+  const page = await worker.fetch(new Request(url), e, {});
+  const html = await page.text();
+  const policy = page.headers.get("referrer-policy");
+  assert.equal(policy, "strict-origin");
+  const data = new URLSearchParams({ pin });
+  for (const key of ["state", "scope"]) {
+    const match = html.match(new RegExp('name="' + key + '" value="([^"]+)"'));
+    assert.ok(match);
+    data.set(key, match[1]);
+  }
+  const post = (origin) =>
+    worker.fetch(
+      new Request(new URL("/connect", url), {
+        method: "POST",
+        headers: { origin },
+        body: data,
+      }),
+      e,
+      {},
+    );
+  for (const origin of ["null", "https://foreign.example"]) {
+    assert.equal((await post(origin)).status, 400);
+  }
+  const result = await post(new URL(url).origin);
+  assert.equal(result.status, 303);
+  assert.equal(result.headers.get("referrer-policy"), "no-referrer");
+  const target = new URL(result.headers.get("location"));
+  assert.equal(
+    target.origin + target.pathname,
+    "https://www.strava.com/oauth/authorize",
+  );
+  assert.equal(
+    target.searchParams.get("redirect_uri"),
+    e.PUBLIC_URL + "/oauth/callback",
+  );
+  assert.notEqual(target.searchParams.get("state"), data.get("state"));
+  assert.match(result.headers.get("set-cookie"), /HttpOnly; SameSite=Lax/);
+});
+
+test("a bare connect URL directs the user back to the Discord link", async () => {
+  const e = env();
+  const r = await worker.fetch(new Request(e.PUBLIC_URL + "/connect"), e, {});
+  assert.equal(r.status, 400);
+  const page = await r.text();
+  assert.match(page, /Start in Discord/);
+  assert.doesNotMatch(page, /<form/);
+});
