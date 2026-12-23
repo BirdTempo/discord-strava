@@ -1,5 +1,5 @@
 import { execute, groupActions } from "./commands.ts";
-import { card, type Args } from "./cards.ts";
+import { card, type Args, type Reply } from "./cards.ts";
 import { bytes, Notice, now, once, read, utf, validId } from "./core.ts";
 type Interaction = {
   type: number;
@@ -51,6 +51,61 @@ async function verify(req: Request, raw: string, env: Env) {
   );
 }
 
+// Discord accepts a local attachment inside the private interaction reply.
+function encodeReply(payload: Reply) {
+  if (payload.route) {
+    const { route, ...base } = payload;
+    const [first, ...others] = route.lines;
+    const summary = base.embeds[0];
+    const filename = "route.png";
+    const data = {
+      ...base,
+      embeds: [
+        {
+          ...summary,
+          description: "1. " + first,
+          image: { url: "attachment://" + filename },
+          footer: {
+            text:
+              "Green start   ·   Coral finish   ·   " +
+              route.label +
+              " per square   ·   ↑ North",
+          },
+        },
+        ...(others.length
+          ? [
+              {
+                description: others
+                  .map((line, i) => i + 2 + ". " + line)
+                  .join("\n\n"),
+                color: summary.color,
+                footer: summary.footer,
+              },
+            ]
+          : []),
+      ],
+      attachments: [
+        {
+          id: 0,
+          filename,
+          description:
+            "Route of activity 1. North is up. Each square represents " +
+            route.label +
+            ".",
+        },
+      ],
+    };
+    const form = new FormData();
+    form.set("payload_json", JSON.stringify(data));
+    form.set("files[0]", route.image, filename);
+    return { body: form };
+  }
+  return {
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  };
+}
+
 async function deliver(
   env: Env,
   i: Interaction,
@@ -64,7 +119,7 @@ async function deliver(
     env.DISCORD_APPLICATION_ID +
     "/" +
     encodeURIComponent(i.token);
-  let payload;
+  let payload: Reply;
   try {
     if (!(await once(env, i.id))) return;
     payload = await execute(env, uid, cmd, args);
@@ -93,11 +148,19 @@ async function deliver(
     try {
       const r = await fetch(endpoint + "/messages/@original", {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        ...encodeReply(payload),
         signal: AbortSignal.timeout(2800),
       });
       if (r.ok) return;
+      if (
+        payload.route &&
+        [400, 403, 413, 415].includes(r.status) &&
+        attempt < 2
+      ) {
+        const { route, ...textOnly } = payload;
+        payload = textOnly;
+        continue;
+      }
       if ((![404, 429].includes(r.status) && r.status < 500) || attempt === 2) {
         console.error({ event: "reply_failed", status: r.status });
         return;

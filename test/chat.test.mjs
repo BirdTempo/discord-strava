@@ -3,11 +3,10 @@ import assert from "node:assert/strict";
 import { now, hex, utf } from "../src/core.ts";
 import worker from "../src/index.ts";
 import { command, commands } from "../src/catalog.ts";
-import { env, intercept } from "./support.mjs";
+import { env, intercept, grant, linked } from "./support.mjs";
 import { execute } from "../src/commands.ts";
 
-async function chat() {
-  const e = env();
+async function chat(e = env()) {
   const keys = await crypto.subtle.generateKey("Ed25519", true, [
     "sign",
     "verify",
@@ -165,4 +164,93 @@ test("personal installs use a distinct link and cannot publish meetup details", 
   });
   assert.equal((await published.json()).data.flags, 0);
   assert.match(calls[0].body, /Trail/);
+});
+
+const activity = {
+  id: 314,
+  athlete: { id: 23 },
+  name: "Track",
+  distance: 1000,
+  moving_time: 345,
+  start_date: "2026-12-13T10:00:00Z",
+};
+const mapped = {
+  ...activity,
+  map: { summary_polyline: "_p~iF~ps|U_ulLnnqC_mqNvxq`@" },
+};
+const recent = {
+  type: 2,
+  member: { user: { id: "9" } },
+  data: { name: "pace", options: [{ name: "recent" }] },
+};
+
+test("recent sends one private route PNG for item 1 and no extra Strava requests", async (t) => {
+  const e = env();
+  const calls = intercept(t, (url) =>
+    url.endsWith("/token")
+      ? grant()
+      : url.startsWith(e.FITNESS_API)
+        ? Response.json([mapped, { ...activity, id: 316, name: "Bike" }])
+        : Response.json({}),
+  );
+  await linked(e);
+  const send = await chat(e);
+  const reply = await send(recent);
+  assert.deepEqual(await reply.json(), { type: 5, data: { flags: 64 } });
+  const body = calls.at(-1).body;
+  assert.ok(body instanceof FormData);
+  const json = JSON.parse(body.get("payload_json"));
+  assert.equal(json.embeds[0].image.url, "attachment://route.png");
+  assert.match(json.embeds[0].description, /Track/);
+  assert.match(json.embeds[1].description, /Bike/);
+  assert.equal(
+    json.components[1].components[0].url,
+    "https://www.strava.com/activities/314",
+  );
+  assert.ok(!JSON.stringify(json).includes(mapped.map.summary_polyline));
+  const file = body.get("files[0]");
+  assert.equal(file.type, "image/png");
+  assert.equal(file.name, json.attachments[0].filename);
+  const bytes = Buffer.from(await file.arrayBuffer());
+  assert.equal(bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  assert.equal(bytes.readUInt32BE(16), 720);
+  assert.equal(bytes.readUInt32BE(20), 400);
+  assert.equal(calls.length, 3);
+  assert.equal(calls.filter((c) => c.url.startsWith(e.FITNESS_API)).length, 1);
+});
+
+test("recent never substitutes an older map if the first route is absent", async (t) => {
+  const e = env();
+  const calls = intercept(t, (url) =>
+    url.endsWith("/token")
+      ? grant()
+      : url.startsWith(e.FITNESS_API)
+        ? Response.json([activity, { ...mapped, id: 315 }])
+        : Response.json({}),
+  );
+  await linked(e);
+  const send = await chat(e);
+  await send(recent);
+  assert.equal(JSON.parse(calls.at(-1).body).embeds[0].image, undefined);
+  assert.equal(calls.length, 3);
+});
+
+test("Discord can reject the file without loss of the activity list", async (t) => {
+  const e = env();
+  const calls = intercept(t, (url, o) =>
+    url.endsWith("/token")
+      ? grant()
+      : url.startsWith(e.FITNESS_API)
+        ? Response.json([mapped])
+        : o.body instanceof FormData
+          ? new Response(null, { status: 413 })
+          : Response.json({}),
+  );
+  await linked(e);
+  const send = await chat(e);
+  await send(recent);
+  assert.equal(calls.length, 4);
+  assert.equal(calls.at(-1).method, "PATCH");
+  assert.match(JSON.parse(calls.at(-1).body).embeds[0].description, /Track/);
+  assert.doesNotMatch(calls.at(-1).body, /route.png|summary_polyline/);
 });

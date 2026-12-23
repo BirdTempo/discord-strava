@@ -1,6 +1,9 @@
 import { Notice, validId } from "./core.ts";
 import type { Item } from "./fitness.ts";
 
+export type Reply = ReturnType<typeof card> & {
+  route?: { image: Blob; label: string; lines: string[] };
+};
 export type Args = Record<string, string>;
 export function safe(value: unknown, max = 90) {
   return (

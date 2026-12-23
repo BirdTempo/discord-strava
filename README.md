@@ -10,7 +10,7 @@ Use Strava in Discord. Open a personal activity card, inspect splits or sensor d
 2. Enter `/pace connect` in Discord. Use a direct message if your server restricts external apps.
 3. Select **Continue**. Enter the eight characters from your private reply in the same browser within ten minutes.
 4. Review the Strava permissions. Approve activity access.
-5. Enter `/pace recent`. Select **Open 1**.
+5. Enter `/pace recent`. Check the first activity’s route map if available. Select **Open 1**.
 6. Select **Splits**, **Laps**, **Zones**, or **Elevation**.
 
 **Warning** Keep the code and link private. Use only your own code. Never send your token to support.

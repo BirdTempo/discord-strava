@@ -7,6 +7,7 @@ export type Item = {
   id: string | number;
   name: string;
   athlete?: { id: string | number };
+  map?: { summary_polyline?: string | null };
   sport_type: string;
   type: string;
   distance: number;

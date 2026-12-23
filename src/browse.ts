@@ -1,3 +1,4 @@
+import { routeMap } from "./map.ts";
 import { type Account } from "./account.ts";
 import {
   activity,
@@ -10,6 +11,7 @@ import {
   plot,
   safe,
   type Args,
+  type Reply,
 } from "./cards.ts";
 import { Notice, validId } from "./core.ts";
 import {
@@ -29,7 +31,12 @@ const lists: Record<string, string> = {
   clubs: "/athlete/clubs",
   segments: "/segments/starred",
 };
-export async function browse(env: Env, a: Account, cmd: string, o: Args) {
+export async function browse(
+  env: Env,
+  a: Account,
+  cmd: string,
+  o: Args,
+): Promise<Reply> {
   const get = fitness(env, a);
   const units = format(a.units === "imperial");
   const { distance, elevation, pace } = units;
@@ -117,6 +124,7 @@ export async function browse(env: Env, a: Account, cmd: string, o: Args) {
     const records = await get<Item[]>(path + "?" + query);
     const items =
       cmd === "efforts" ? records.slice((page - 1) * 5, page * 5) : records;
+    if (cmd === "recent") for (const item of items) own(item, a);
     const lines = items.map((item) => {
       const key = validId(item.id);
       const row = `**${safe(item.name)}**   \`${key}\``;
@@ -186,10 +194,22 @@ export async function browse(env: Env, a: Account, cmd: string, o: Args) {
         .map((line, i) => (detail.length ? i + 1 + ". " + line : line))
         .join("\n\n") || "No more results.",
       nav,
-      cmd === "efforts" ? "segments/" + id : profile,
+      cmd === "efforts"
+        ? "segments/" + id
+        : cmd === "recent" && items.length
+          ? "activities/" + validId(items[0].id)
+          : profile,
     );
     if (detail.length)
       result.components.unshift({ type: 1, components: detail });
+    if (cmd === "recent" && items[0]?.map?.summary_polyline) {
+      try {
+        const map = await routeMap(items[0], a.units === "imperial");
+        if (map) return { ...result, route: { ...map, lines } };
+      } catch {
+        console.warn({ event: "map_unavailable" });
+      }
+    }
     return result;
   }
   if (cmd === "segment" || cmd === "route") {

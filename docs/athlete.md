@@ -25,6 +25,9 @@ Use `/pace status` to check the permissions that you granted. Repeat `/pace conn
 - Use `/pace units system:imperial` to select miles and feet. Choose `metric` to use kilometers and meters.
 - Use `/pace stats sport:ride` for totals from Strava. Select **run**, **ride**, or **swim** to change the sport.
 - Use `/pace clubs` to list your memberships. The command does not list club members.
+- Use `/pace recent` for the latest route map. The map shows activity 1 on the current page if Strava supplies its GPS path.
+- Look for a green start and a coral finish. North is up. The caption gives the distance per square.
+- Select **View on Strava** for a street map. To share the activity yourself, [copy the link from Strava](https://support.strava.com/en-us/articles/15401717-how-do-i-get-and-share-links-from-strava).
 - Use `/pace recent before:2026-12-01` for activities before midnight UTC on that date. Use **Next** for older records.
 - Use `/pace activity id:123456789` for one activity. Copy the number from the activity URL or the recent list.
 - Use `/pace laps id:123456789` for device laps. Use `/pace splits id:123456789` for distance intervals.

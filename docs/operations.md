@@ -45,6 +45,10 @@ The table counts successful v3 calls on a cold cache. It excludes the separate O
 | Check upload                            |     1 | Manual button only                                                   |
 | Disconnect                              |     0 | One OAuth revocation if an account exists                            |
 
+### Route preview
+
+The Worker draws the first activity on each recent page from `map.summary_polyline`. It uses the GPS path in the list response. It requests no map tiles or extra Strava data. Discord receives a private PNG attachment. The Worker creates no public image URL. If the path is unavailable or Discord rejects the file, Pacebird sends the text summary. It never substitutes an older route.
+
 ## Cache and privacy
 
 Pacebird uses a named [Cloudflare cache](https://developers.cloudflare.com/workers/runtime-apis/cache/). Each entry uses AES-GCM with a fresh nonce. The key for lookup includes the Discord account, athlete, authorization version and full API path. A different Cloudflare data center can miss a previous entry. D1 coordinates concurrent requests across sites. A second caller can receive a retry notice if the result does not reach its site.
