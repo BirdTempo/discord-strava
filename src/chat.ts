@@ -1,0 +1,165 @@
+import { execute, groupActions } from "./commands.ts";
+import { card, type Args } from "./cards.ts";
+import { bytes, Notice, now, once, read, utf, validId } from "./core.ts";
+type Interaction = {
+  type: number;
+  id: string;
+  application_id: string;
+  token: string;
+  guild_id?: string;
+  authorizing_integration_owners?: Record<string, string>;
+  member?: { user: { id: string } };
+  user?: { id: string };
+  data?: {
+    resolved?: {
+      attachments?: Record<
+        string,
+        { filename: string; size: number; url: string }
+      >;
+    };
+    name?: string;
+    custom_id?: string;
+    options?: {
+      name: string;
+      options?: { name: string; value: string | boolean | number }[];
+    }[];
+  };
+};
+const denied = () => new Response(null, { status: 401 });
+
+async function verify(req: Request, raw: string, env: Env) {
+  const ts = req.headers.get("x-signature-timestamp") ?? "";
+  const signature = req.headers.get("x-signature-ed25519") ?? "";
+  if (
+    !/^\d{10}$/.test(ts) ||
+    Math.abs(now() - Number(ts)) > 300 ||
+    !/^[0-9a-f]{128}$/i.test(signature)
+  )
+    return false;
+  const key = await crypto.subtle.importKey(
+    "raw",
+    bytes(env.DISCORD_PUBLIC_KEY),
+    "Ed25519",
+    false,
+    ["verify"],
+  );
+  return crypto.subtle.verify(
+    "Ed25519",
+    key,
+    bytes(signature),
+    utf.encode(ts + raw),
+  );
+}
+
+async function deliver(
+  env: Env,
+  i: Interaction,
+  uid: string,
+  cmd: string,
+  args: Args,
+  update: boolean,
+) {
+  const endpoint =
+    "https://discord.com/api/v10/webhooks/" +
+    env.DISCORD_APPLICATION_ID +
+    "/" +
+    encodeURIComponent(i.token);
+  let payload;
+  try {
+    if (!(await once(env, i.id))) return;
+    payload = await execute(env, uid, cmd, args);
+  } catch (e) {
+    if (!(e instanceof Notice))
+      console.error({ event: "command_error", command: cmd });
+    payload = card(
+      "Pacebird",
+      e instanceof Notice
+        ? e.message
+        : "Request failed. Check Strava before you retry a change.",
+    );
+    if (update) {
+      const r = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...payload, flags: 64 }),
+        signal: AbortSignal.timeout(3000),
+      });
+      if (!r.ok) console.error({ event: "notice_failed", status: r.status });
+      return;
+    }
+  }
+  // Discord requires an initial reply within 3 s. Patch only after the deferred reply exists.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const r = await fetch(endpoint + "/messages/@original", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(2800),
+      });
+      if (r.ok) return;
+      if ((![404, 429].includes(r.status) && r.status < 500) || attempt === 2) {
+        console.error({ event: "reply_failed", status: r.status });
+        return;
+      }
+      const seconds = Number(r.headers.get("retry-after")) || 0.3;
+      if (seconds > 3) return;
+      await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+    } catch {
+      if (attempt === 2) console.error({ event: "reply_timeout" });
+    }
+  }
+}
+
+export async function interact(env: Env, req: Request, ctx: ExecutionContext) {
+  const raw = await read(req);
+  if (!(await verify(req, raw, env))) return denied();
+  const i: Interaction = JSON.parse(raw);
+  if (i.application_id !== env.DISCORD_APPLICATION_ID) return denied();
+  if (i.type === 1) return Response.json({ type: 1 });
+  const uid = validId(i.member?.user.id ?? i.user?.id);
+  validId(i.id);
+  let cmd: string, args: Args;
+  if (i.type === 2 && i.data?.name === "pace" && i.data.options?.[0]) {
+    const option = i.data.options[0];
+    cmd = option.name;
+    args = Object.fromEntries(
+      (option.options ?? []).map((o) => [o.name, String(o.value)]),
+    );
+    if (cmd === "upload") {
+      const file = i.data.resolved?.attachments?.[args.file];
+      if (file)
+        Object.assign(args, {
+          filename: file.filename,
+          size: String(file.size),
+          url: file.url,
+        });
+    }
+    if (cmd === "meetup") args.id = i.id;
+  } else if (i.type === 3 && i.data?.custom_id) {
+    const [action, id, page, before] = i.data.custom_id.split(":");
+    cmd = action;
+    args = cmd === "stats" ? { sport: id } : { id, page, before };
+  } else return new Response(null, { status: 400 });
+  const publish = cmd === "meetup" && i.type === 2;
+  const update = groupActions.includes(cmd) && i.type === 3;
+  if (
+    publish &&
+    (!i.guild_id || i.authorizing_integration_owners?.["0"] !== i.guild_id)
+  )
+    return Response.json({
+      type: 4,
+      data: {
+        content: "Install Pacebird on the server to publish a meetup.",
+        flags: 64,
+      },
+    });
+  ctx.waitUntil(
+    deliver(env, i, uid, cmd, args, update).catch(() =>
+      console.error({ event: "delivery_failed" }),
+    ),
+  );
+  return Response.json(
+    update ? { type: 6 } : { type: 5, data: { flags: publish ? 0 : 64 } },
+  );
+}

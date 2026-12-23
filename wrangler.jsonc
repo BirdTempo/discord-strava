@@ -1,0 +1,36 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "discord-strava",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-23",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "discord-personal-fitness.birdtempo.com",
+      "custom_domain": true
+    }
+  ],
+  "vars": {
+    "PUBLIC_URL": "https://discord-personal-fitness.birdtempo.com",
+    "FITNESS_API": "https://www.strava.com/api/v3"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "discord-strava",
+      "database_id": "729305de-cbdd-4745-900f-1a1ac52aad70"
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false,
+      "head_sampling_rate": 1
+    },
+    "traces": { "enabled": false }
+  },
+  "triggers": { "crons": ["*/10 * * * *"] }
+}

@@ -1,0 +1,28 @@
+{
+  "name": "pacebird",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.12"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "types": "wrangler types --env-file .dev.vars.example",
+    "check": "npm run types && tsc --noEmit && npm test && npm run runtime && wrangler deploy --dry-run",
+    "test": "node --test test/*.test.mjs",
+    "format": "prettier --write src scripts test docs README.md package.json tsconfig.json wrangler.jsonc",
+    "migrate": "wrangler d1 migrations apply DB --local",
+    "activate": "node scripts/activate.mjs",
+    "deploy": "wrangler deploy",
+    "runtime": "node scripts/runtime.mjs"
+  },
+  "devDependencies": {
+    "miniflare": "^5.20261217.1",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.177.0"
+  },
+  "dependencies": {
+    "lossless-json": "^4.3.4"
+  }
+}
