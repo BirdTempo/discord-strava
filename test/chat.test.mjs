@@ -254,3 +254,224 @@ test("Discord can reject the file without loss of the activity list", async (t) 
   assert.match(JSON.parse(calls.at(-1).body).embeds[0].description, /Track/);
   assert.doesNotMatch(calls.at(-1).body, /route.png|summary_polyline/);
 });
+
+test("status opens recent activities and Get link returns the selected URL privately without a Strava call", async (t) => {
+  const e = env();
+  const selected = "9876543210987654321";
+  const other = { ...activity, id: selected, name: "Second" };
+  const calls = intercept(t, (url) => {
+    if (url.endsWith("/token")) return grant();
+    if (url.includes("/athlete/activities?"))
+      return Response.json([mapped, other]);
+    if (url.endsWith("/activities/" + selected)) return Response.json(other);
+    return Response.json({});
+  });
+  await linked(e);
+  const send = await chat(e);
+  let serial = 300;
+  const click = async (button, uid = "9") =>
+    send({
+      type: 3,
+      id: String(++serial),
+      member: { user: { id: uid } },
+      data: { custom_id: button.custom_id },
+    });
+  function findButton(message, label) {
+    const buttons = message.components.flatMap((row) => {
+      assert.ok(row.components.length <= 5);
+      return row.components;
+    });
+    const target = buttons.find((b) => b.label === label);
+    assert.ok(target, label);
+    return target;
+  }
+  const status = await execute(e, "9", "status", {});
+  assert.equal(calls.length, 1);
+  await click(findButton(status, "Recent activities"));
+  const list = JSON.parse(calls.at(-1).body.get("payload_json"));
+  const first = await click(findButton(list, "Get link for #1"));
+  assert.equal(
+    (await first.json()).data.content,
+    "https://www.strava.com/activities/314",
+  );
+  await click(findButton(list, "Open 2"));
+  const detail = JSON.parse(calls.at(-1).body);
+  const button = findButton(detail, "Get link");
+  const before = calls.length;
+  const response = await (await click(button)).json();
+  assert.deepEqual(response, {
+    type: 4,
+    data: {
+      content: "https://www.strava.com/activities/" + selected,
+      flags: 68,
+      allowed_mentions: { parse: [] },
+    },
+  });
+  assert.equal(response.data.content, findButton(detail, "View on Strava").url);
+  assert.equal((await click(button, "8")).status, 401);
+  assert.equal(calls.length, before);
+});
+
+const server = {
+  channel_id: "112",
+  authorizing_integration_owners: { 0: "8" },
+  member: { user: { id: "9" }, permissions: "2048" },
+};
+const channelButton = (payload) =>
+  payload.components
+    .flatMap((r) => r.components)
+    .find((c) => c.label === "Post link here");
+
+test("an activity ID entered in Discord can be posted only by its author in the original channel", async (t) => {
+  const e = env();
+  const calls = intercept(t, (url) =>
+    url.endsWith("/token")
+      ? grant()
+      : url.startsWith(e.FITNESS_API)
+        ? Response.json(activity)
+        : Response.json({}),
+  );
+  await linked(e);
+  const send = await chat(e);
+  const cmd = {
+    ...server,
+    type: 2,
+    data: {
+      name: "pace",
+      options: [{ name: "activity", options: [{ name: "id", value: "314" }] }],
+    },
+  };
+  assert.equal((await (await send(cmd)).json()).data.flags, 64);
+  const button = channelButton(JSON.parse(calls.at(-1).body));
+  assert.ok(button);
+  const action = {
+    ...server,
+    id: "45678",
+    type: 3,
+    data: { custom_id: button.custom_id },
+  };
+  for (const changes of [
+    { channel_id: "101" },
+    { member: { user: { id: "8" }, permissions: "2048" } },
+    { guild_id: undefined },
+    { member: { user: { id: "9" }, permissions: "0" } },
+  ]) {
+    const denied = await send({ ...action, ...changes });
+    assert.ok(denied.status === 401 || (await denied.json()).data.flags === 64);
+  }
+  assert.deepEqual(await (await send(action)).json(), {
+    type: 4,
+    data: {
+      content: "https://www.strava.com/activities/314",
+      flags: 4,
+      allowed_mentions: { parse: [] },
+    },
+  });
+  assert.equal((await (await send(action)).json()).data.flags, 64);
+  assert.equal(calls.length, 3);
+});
+
+test("status and recent cards ask for a user-supplied link and never publish API data", async (t) => {
+  const e = env();
+  const calls = intercept(t, (url) =>
+    url.endsWith("/token")
+      ? grant()
+      : url.startsWith(e.FITNESS_API)
+        ? Response.json([activity])
+        : Response.json({}),
+  );
+  await linked(e);
+  const send = await chat(e);
+  await send({
+    ...server,
+    type: 2,
+    data: { name: "pace", options: [{ name: "status" }] },
+  });
+  const status = JSON.parse(calls.at(-1).body);
+  assert.ok(channelButton(status));
+  await send({ ...server, id: "80", type: 3, data: { custom_id: "recent" } });
+  const button = channelButton(JSON.parse(calls.at(-1).body));
+  const modal = await (
+    await send({
+      ...server,
+      id: "81",
+      type: 3,
+      data: { custom_id: button.custom_id },
+    })
+  ).json();
+  assert.equal(modal.type, 9);
+  assert.doesNotMatch(JSON.stringify(modal), /314|Track/);
+  const submit = (id, value) =>
+    send({
+      ...server,
+      id,
+      type: 5,
+      data: {
+        custom_id: modal.data.custom_id,
+        components: [
+          { type: 18, component: { type: 4, custom_id: "activity", value } },
+        ],
+      },
+    });
+  assert.equal(
+    (await (await submit("82", "https://example.com/activities/123")).json())
+      .data.flags,
+    64,
+  );
+  const result = await (
+    await submit(
+      "83",
+      "https://www.strava.com/activities/9876543210987654321?utm_source=foo",
+    )
+  ).json();
+  assert.deepEqual(result.data, {
+    content: "https://www.strava.com/activities/9876543210987654321",
+    flags: 4,
+    allowed_mentions: { parse: [] },
+  });
+  assert.equal(calls.length, 4);
+});
+
+test("personal installs respect external app permissions and never post from a DM", async (t) => {
+  const e = env();
+  const calls = intercept(t, (url) =>
+    url.endsWith("/token") ? grant() : Response.json({}),
+  );
+  await linked(e);
+  const send = await chat(e);
+  const cmd = {
+    type: 2,
+    data: { name: "pace", options: [{ name: "status" }] },
+  };
+  await send({
+    ...cmd,
+    guild_id: undefined,
+    member: undefined,
+    user: { id: "9" },
+    channel_id: "100",
+  });
+  assert.equal(channelButton(JSON.parse(calls.at(-1).body)), undefined);
+  const external = { ...server, authorizing_integration_owners: { 1: "9" } };
+  await send({ ...cmd, ...external, id: "161" });
+  const button = channelButton(JSON.parse(calls.at(-1).body));
+  const action = {
+    ...external,
+    type: 3,
+    data: { custom_id: button.custom_id },
+    id: "162",
+  };
+  assert.equal((await (await send(action)).json()).data.flags, 64);
+  const permissions = String((1n << 50n) | (1n << 11n));
+  assert.equal(
+    (
+      await (
+        await send({
+          ...action,
+          id: "163",
+          member: { user: { id: "9" }, permissions },
+        })
+      ).json()
+    ).type,
+    9,
+  );
+});

@@ -7,6 +7,7 @@ import {
   dateStamp,
   duration,
   format,
+  getLinkButton,
   pages,
   plot,
   safe,
@@ -200,6 +201,10 @@ export async function browse(
           ? "activities/" + validId(items[0].id)
           : profile,
     );
+    if (cmd === "recent" && items.length)
+      result.components[0].components.push(
+        getLinkButton(a.uid, validId(items[0].id), "Get link for #1"),
+      );
     if (detail.length)
       result.components.unshift({ type: 1, components: detail });
     if (cmd === "recent" && items[0]?.map?.summary_polyline) {
@@ -228,7 +233,7 @@ export async function browse(
   const path = "activities/" + validId(id);
   const item = own(await get("/" + path), a);
   const back = button("Activity", "activity:" + id);
-  if (cmd === "activity") return activity(item, units);
+  if (cmd === "activity") return activity(item, units, a.uid);
   if (cmd === "laps" || cmd === "splits") {
     const rows =
       cmd === "laps"

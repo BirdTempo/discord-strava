@@ -45,7 +45,13 @@ The table counts successful v3 calls on a cold cache. It excludes the separate O
 | Check upload                            |     1 | Manual button only                                                   |
 | Disconnect                              |     0 | One OAuth revocation if an account exists                            |
 
+### Channel links
+
+Pacebird accepts an activity ID from a slash command or an ID or URL from a Discord form. The channel action uses only this input. It requires the same Discord user and channel. It checks message permissions, removes query parameters and suppresses mentions and link previews. The action makes no Strava call. The channel does not receive the private activity response. Test in a private server channel with permission to post links.
+
 ### Private alerts
+
+**Get link** returns only the selected activity URL in a private reply. Pacebird checks the Discord signature and the account ID on the button. It makes no Strava request. Discord suppresses the link preview for this reply.
 
 Only accounts with an alert preference receive direct messages. Use `/pace status` for controls. A Strava activity create event supplies the activity ID. The alert uses zero Strava API calls. The **Activity details** button requests data only after a click.
 

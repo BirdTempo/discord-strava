@@ -2,7 +2,7 @@ import { alertControls, setAlerts } from "./alerts.ts";
 import { upload } from "./upload.ts";
 import { account, begin, disconnect, reconnect } from "./account.ts";
 import { browse } from "./browse.ts";
-import { card, link, start, format, type Args } from "./cards.ts";
+import { button, card, link, start, format, type Args } from "./cards.ts";
 import { commands } from "./catalog.ts";
 import { digest, Notice, now, reserve, sql, validId } from "./core.ts";
 import { fitness } from "./fitness.ts";
@@ -19,7 +19,7 @@ export async function execute(env: Env, uid: string, cmd: string, o: Args) {
         "**Activities**   `recent`  ·  `activity`  ·  `laps`  ·  `splits`  ·  `zones`  ·  `stream`",
         "**Explore**   `routes`  ·  `route`  ·  `segments`  ·  `segment`  ·  `efforts`",
         "**Changes**   `log`  ·  `upload`  ·  `edit`  ·  `star`  ·  Select edit access first.",
-        "**Public**   `/pace meetup` publishes the details you enter. All other replies are private.",
+        "**Channel posts**   `/pace meetup` publishes your invite. Use **Post link here** to share a URL you enter. Your stats stay private.",
         "Use `/pace status` to manage private alerts. Use `/pace recent` to find activity IDs.",
       ].join("\n\n"),
       [
@@ -59,7 +59,11 @@ export async function execute(env: Env, uid: string, cmd: string, o: Args) {
     return card(
       "Connected",
       `Athlete ${a.athlete}   ·   ${a.units}\nPrivate alerts   ${state}\nPermissions   \`${a.scopes}\`\nUse \`/pace disconnect\` to revoke access and delete your data.`,
-      [control, link("Privacy", env.PUBLIC_URL + "/privacy")],
+      [
+        button("Recent activities", "recent", 1),
+        control,
+        link("Privacy", env.PUBLIC_URL + "/privacy"),
+      ],
       "settings/apps",
     );
   }

@@ -20,6 +20,10 @@ export const button = (label: string, custom_id: string, style = 2) => ({
   custom_id,
   style,
 });
+export const activityUrl = (id: string) =>
+  "https://www.strava.com/activities/" + validId(id);
+export const getLinkButton = (uid: string, id: string, label = "Get link") =>
+  button(label, "activity-link:" + validId(uid) + ":" + validId(id));
 export const link = (label: string, url: string) => ({
   type: 2,
   style: 5,
@@ -109,10 +113,14 @@ export function dateStamp(s: string) {
   const n = Math.floor(Date.parse(s) / 1000);
   return Number.isFinite(n) ? `<t:${n}:d>` : "—";
 }
-export function activity(a: Item, units: ReturnType<typeof format>) {
+export function activity(
+  a: Item,
+  units: ReturnType<typeof format>,
+  uid: string,
+) {
   const id = validId(a.id),
     sport = a.sport_type || a.type;
-  return card(
+  const result = card(
     safe(a.name),
     [
       `**${safe(sport)}**  ·  ${dateStamp(a.start_date)}  ·  \`${id}\``,
@@ -128,14 +136,19 @@ export function activity(a: Item, units: ReturnType<typeof format>) {
     ]
       .filter(Boolean)
       .join("\n"),
-    [
+    [getLinkButton(uid, id)],
+    "activities/" + id,
+  );
+  result.components.unshift({
+    type: 1,
+    components: [
       button("Splits", "splits:" + id),
       button("Laps", "laps:" + id),
       button("Zones", "zones:" + id),
       button("Elevation", "stream:" + id),
     ],
-    "activities/" + id,
-  );
+  });
+  return result;
 }
 export function plot(values: number[]) {
   if (!values?.length || !values.every(Number.isFinite))

@@ -35,16 +35,33 @@ If the status says **Paused**, check your Discord privacy controls. Allow direct
 
 **Warning** Check the activity visibility and map privacy before you send the link. A preview can reveal personal details.
 
-1. Open the private alert. Check the activity privacy with **View on Strava**.
-2. Copy the link at the top of the alert or the URL in your browser’s address bar. Ignore the embed code.
-3. Open the Discord channel for your friends.
-4. Paste the link. Check the preview. Send the message.
+### Post in the current server channel
+
+1. Run `/pace status` in the channel where you want the link.
+2. Select **Post link here**. Enter your activity URL or numeric ID.
+3. Submit the form. All channel members can see the link. Pacebird suppresses the preview.
+
+For a one-click post, run `/pace activity id:123456789` with your own ID in the channel. Check the private activity card. Select **Post link here** to publish the URL immediately.
+
+If you open an activity from **Recent activities**, the button asks you for the URL or ID. The button never copies data from a Strava response to a channel. Direct messages do not have a channel post button. If Discord denies the post, check **Send Messages** and **Use External Apps**, or paste the URL yourself.
+
+### Copy a private link
+
+1. Use `/pace status`. Select **Recent activities**.
+2. Select **Open 1**, **Open 2**, or the number for the activity you want.
+3. Select **Get link**. Copy the private reply. It contains only the activity URL.
+4. Open the Discord channel for your friends.
+5. Paste the link. Check the preview. Send the message.
+
+For the first activity on a page, select **Get link for #1** directly. New private alerts also have a **Get link** button.
+
+If you already have the activity open in Strava, copy the URL in your browser’s address bar. Ignore the embed code.
 
 On a Mac, press **⌘L** in the browser, then **⌘C**. In Discord, press **⌘V**. On Windows, use **Ctrl** in place of **⌘**.
 
 The Strava mobile app also has **Share → Copy Link**. See [Strava’s link guide](https://support.strava.com/en-us/articles/15401717-how-do-i-get-and-share-links-from-strava).
 
-Repeat these steps for each activity you want to share. You can skip any activity. Pacebird never posts it for you. Friends need permission to view it on Strava.
+Repeat these steps for each activity you want to share. You can skip any activity. Pacebird never posts a link automatically. Friends need permission to view it on Strava.
 
 ## Read your records
 

@@ -1,4 +1,4 @@
-import { button, card, link } from "./cards.ts";
+import { activityUrl, button, card, getLinkButton, link } from "./cards.ts";
 import { bytes, digest, hex, Notice, now, read, sql, validId } from "./core.ts";
 import { encryptResult, decryptResult } from "./vault.ts";
 
@@ -7,7 +7,7 @@ const guide =
 const instructions = [
   "**Share with friends**",
   "1. Check who can see your activity and map on Strava.",
-  "2. Copy the activity link from the alert or your browser’s address bar. Ignore the embed code.",
+  "2. Select **Get link** in the alert. Copy the private reply. You can also copy the URL from your browser’s address bar.",
   "3. Paste the link in your Discord channel. Check the preview before you send it.",
   "",
   "In the Strava mobile app, you can also tap **Share → Copy Link**.",
@@ -175,9 +175,10 @@ export async function deliverAlert(env: Env, key: string) {
       job.box,
     ).first();
     if (!stillActive) return;
-    const url = "https://www.strava.com/activities/" + activity;
+    const url = activityUrl(activity);
     const message = card("New Strava activity", url + "\n\n" + instructions, [
       link("View on Strava", url),
+      getLinkButton(job.uid, activity),
       button("Activity details", "activity:" + activity),
       button("Turn off alerts", "alerts:off"),
     ]);

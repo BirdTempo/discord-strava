@@ -1,14 +1,17 @@
+import { addChannelButton, postLink } from "./channel.ts";
 import { execute, groupActions } from "./commands.ts";
-import { card, type Args, type Reply } from "./cards.ts";
+import { activityUrl, card, type Args, type Reply } from "./cards.ts";
 import { bytes, Notice, now, once, read, utf, validId } from "./core.ts";
-type Interaction = {
+export type Interaction = {
   type: number;
   id: string;
   application_id: string;
   token: string;
   guild_id?: string;
+  channel_id?: string;
+  channel?: { type: number };
   authorizing_integration_owners?: Record<string, string>;
-  member?: { user: { id: string } };
+  member?: { user: { id: string }; permissions?: string };
   user?: { id: string };
   data?: {
     resolved?: {
@@ -19,6 +22,7 @@ type Interaction = {
     };
     name?: string;
     custom_id?: string;
+    components?: { component?: { custom_id: string; value: string } }[];
     options?: {
       name: string;
       options?: { name: string; value: string | boolean | number }[];
@@ -123,6 +127,7 @@ async function deliver(
   try {
     if (!(await once(env, i.id))) return;
     payload = await execute(env, uid, cmd, args);
+    addChannelButton(i, uid, cmd, payload);
   } catch (e) {
     if (!(e instanceof Notice))
       console.error({ event: "command_error", command: cmd });
@@ -182,6 +187,11 @@ export async function interact(env: Env, req: Request, ctx: ExecutionContext) {
   if (i.type === 1) return Response.json({ type: 1 });
   const uid = validId(i.member?.user.id ?? i.user?.id);
   validId(i.id);
+  if (
+    (i.type === 3 || i.type === 5) &&
+    /^(post-link|submit-link):/.test(i.data?.custom_id ?? "")
+  )
+    return postLink(env, i, uid);
   let cmd: string, args: Args;
   if (i.type === 2 && i.data?.name === "pace" && i.data.options?.[0]) {
     const option = i.data.options[0];
@@ -200,6 +210,21 @@ export async function interact(env: Env, req: Request, ctx: ExecutionContext) {
     }
     if (cmd === "meetup") args.id = i.id;
   } else if (i.type === 3 && i.data?.custom_id) {
+    if (i.data.custom_id.startsWith("activity-link:")) {
+      const target = /^activity-link:([1-9]\d{0,19}):([1-9]\d{0,19})$/.exec(
+        i.data.custom_id,
+      );
+      if (!target || target[1] !== uid) return denied();
+      // Keep the URL alone in an ephemeral message. Suppress link previews.
+      return Response.json({
+        type: 4,
+        data: {
+          content: activityUrl(target[2]),
+          flags: 64 | 4,
+          allowed_mentions: { parse: [] },
+        },
+      });
+    }
     const [action, id, page, before] = i.data.custom_id.split(":");
     cmd = action;
     args = cmd === "stats" ? { sport: id } : { id, page, before };

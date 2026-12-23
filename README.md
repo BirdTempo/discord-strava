@@ -30,7 +30,7 @@ Run `/pace status`. Select **Enable private alerts**. Each new activity alert in
 | Changes with confirmation | `log`, `edit`, `upload`, `star`                           |
 | Public group plans        | `meetup`                                                  |
 
-Pacebird sends personal results as private Discord replies. Only `meetup` publishes a message in a channel. It uses the text you enter and Discord RSVPs. It does not read Strava.
+Pacebird sends personal results as private Discord replies. Use **Post link here** to send your own activity URL to the current channel. The post excludes the map, stats and preview. The `meetup` command publishes the text you enter and Discord RSVPs.
 
 The [reference bot](https://github.com/dblock/discord-strava) inspired this independent TypeScript implementation. The [Strava API policy](https://www.strava.com/legal/api_policy) restricts personal data to its owner. Pacebird omits public activity feeds, group rankings and other athletes' data.
 

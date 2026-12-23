@@ -66,6 +66,11 @@ test("new activity webhook schedules one owner DM with the exact ID and no Strav
   );
   assert.ok(data.enforce_nonce);
   assert.equal(
+    data.components[0].components.find((b) => b.label === "Get link")
+      ?.custom_id,
+    "activity-link:9:9876543210987654321",
+  );
+  assert.equal(
     data.embeds[0].description.split("\n")[0],
     data.components[0].components[0].url,
   );
