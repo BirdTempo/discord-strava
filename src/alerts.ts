@@ -6,10 +6,11 @@ const guide =
   "https://support.strava.com/en-us/articles/15401717-how-do-i-get-and-share-links-from-strava";
 const instructions = [
   "**Share with friends**",
-  "1. Select **View on Strava**. Check who can see the activity and its map.",
-  "2. On mobile, tap **Share → Copy Link**. On the web, copy the page URL.",
-  "3. Paste the link in your Discord channel. Check the preview, then send it.",
+  "1. Check who can see your activity and map on Strava.",
+  "2. Copy the activity link from the alert or your browser’s address bar. Ignore the embed code.",
+  "3. Paste the link in your Discord channel. Check the preview before you send it.",
   "",
+  "In the Strava mobile app, you can also tap **Share → Copy Link**.",
   "Strava controls who can open the link. Use `/pace status` to manage private alerts.",
 ].join("\n");
 
@@ -174,8 +175,9 @@ export async function deliverAlert(env: Env, key: string) {
       job.box,
     ).first();
     if (!stillActive) return;
-    const message = card("New Strava activity", instructions, [
-      link("View on Strava", "https://www.strava.com/activities/" + activity),
+    const url = "https://www.strava.com/activities/" + activity;
+    const message = card("New Strava activity", url + "\n\n" + instructions, [
+      link("View on Strava", url),
       button("Activity details", "activity:" + activity),
       button("Turn off alerts", "alerts:off"),
     ]);

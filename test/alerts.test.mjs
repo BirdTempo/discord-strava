@@ -65,6 +65,11 @@ test("new activity webhook schedules one owner DM with the exact ID and no Strav
     "https://www.strava.com/activities/9876543210987654321",
   );
   assert.ok(data.enforce_nonce);
+  assert.equal(
+    data.embeds[0].description.split("\n")[0],
+    data.components[0].components[0].url,
+  );
+  assert.match(data.embeds[0].description, /address bar/);
   assert.match(data.embeds[0].description, /Copy Link/);
   assert.match(data.embeds[0].description, /Discord channel/);
   assert.equal((await sql(e, "SELECT box FROM alert_jobs").first()).box, null);

@@ -35,12 +35,16 @@ If the status says **Paused**, check your Discord privacy controls. Allow direct
 
 **Warning** Check the activity visibility and map privacy before you send the link. A preview can reveal personal details.
 
-1. Open the private alert. Select **View on Strava**.
-2. On mobile, tap **Share**. Choose **Copy Link**. On the web, copy the activity URL from the address bar.
+1. Open the private alert. Check the activity privacy with **View on Strava**.
+2. Copy the link at the top of the alert or the URL in your browser’s address bar. Ignore the embed code.
 3. Open the Discord channel for your friends.
 4. Paste the link. Check the preview. Send the message.
 
-Repeat these steps for each activity you want to share. You can skip any activity. Pacebird never posts it for you. Friends need permission to view it on Strava. If the Share button is absent, check the activity privacy controls. See [Strava’s link guide](https://support.strava.com/en-us/articles/15401717-how-do-i-get-and-share-links-from-strava).
+On a Mac, press **⌘L** in the browser, then **⌘C**. In Discord, press **⌘V**. On Windows, use **Ctrl** in place of **⌘**.
+
+The Strava mobile app also has **Share → Copy Link**. See [Strava’s link guide](https://support.strava.com/en-us/articles/15401717-how-do-i-get-and-share-links-from-strava).
+
+Repeat these steps for each activity you want to share. You can skip any activity. Pacebird never posts it for you. Friends need permission to view it on Strava.
 
 ## Read your records
 

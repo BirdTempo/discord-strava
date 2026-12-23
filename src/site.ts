@@ -68,7 +68,7 @@ export function home(env: Env) {
 <article><small>03 / Explore</small><h3>Open your latest activity</h3><p>Use <code>/pace recent</code>. Check the map for the first activity if it has GPS data. Select <b>Open 1</b> for splits, laps and elevation. Only you see the reply.</p></article></div></section>
 <section id="alerts"><h2>Share a workout with friends</h2><div class="steps">
 <article><small>01 / Private alerts</small><h3>Enable direct messages</h3><p>Use <code>/pace status</code>. Select <b>Enable private alerts</b>. Pacebird sends you a link when Strava reports a new activity.</p></article>
-<article><small>02 / Strava</small><h3>Copy the activity link</h3><p>Select <b>View on Strava</b>. Check your activity and map privacy. On mobile, tap <b>Share → Copy Link</b>. On the web, copy the page URL.</p></article>
+<article><small>02 / Strava</small><h3>Copy the activity link</h3><p>Check your activity and map privacy. Copy the link from the private alert or your browser’s address bar. Ignore the embed code. In the Strava mobile app, you can also tap <b>Share → Copy Link</b>.</p></article>
 <article><small>03 / Discord</small><h3>Choose a channel</h3><p>Paste the link in your friends’ channel. Check the preview. Send the message. Strava controls who can open the link.</p></article>
 </div></section>
 <section id="commands"><h2>Command guide</h2><div class="list">${commands
