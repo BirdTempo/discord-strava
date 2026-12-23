@@ -19,6 +19,29 @@ Use `/pace connect`. Select an access level. The default is **basic**.
 
 Use `/pace status` to check the permissions that you granted. Repeat `/pace connect` to change them. Strava can require a subscription for some endpoints. A new Strava app can have a small athlete limit. The app owner can check the [API dashboard](https://www.strava.com/settings/api).
 
+## Get private alerts
+
+1. Run `/pace status` after you connect your account.
+2. Select **Enable private alerts**. If the status already says **On**, you need no further setup.
+3. Wait for a new activity that Strava can show to Pacebird. You do not need to run a command after each activity.
+
+Pacebird sends one private Discord message with a **View on Strava** link for each new activity event. It does not import earlier activities. Select **Activity details** to request stats. Select **Turn off alerts** to cancel future alerts and pending deliveries.
+
+Basic access excludes Only Me activities. Use `/pace connect access:private` to include them. Strava can also report an older activity as new if you change its visibility.
+
+If the status says **Paused**, check your Discord privacy controls. Allow direct messages from Pacebird. Discord can require a shared server. Select **Enable private alerts** again.
+
+## Share an activity with friends
+
+**Warning** Check the activity visibility and map privacy before you send the link. A preview can reveal personal details.
+
+1. Open the private alert. Select **View on Strava**.
+2. On mobile, tap **Share**. Choose **Copy Link**. On the web, copy the activity URL from the address bar.
+3. Open the Discord channel for your friends.
+4. Paste the link. Check the preview. Send the message.
+
+Repeat these steps for each activity you want to share. You can skip any activity. Pacebird never posts it for you. Friends need permission to view it on Strava. If the Share button is absent, check the activity privacy controls. See [Strava’s link guide](https://support.strava.com/en-us/articles/15401717-how-do-i-get-and-share-links-from-strava).
+
 ## Read your records
 
 - Use `/pace profile` for your profile and gear list. Use `/pace gear id:g12345` to check one item.

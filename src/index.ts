@@ -1,3 +1,4 @@
+import { retryAlerts } from "./alerts.ts";
 import { authorize, callback, configured, hook } from "./account.ts";
 import { clean, Notice } from "./core.ts";
 import { interact } from "./chat.ts";
@@ -35,7 +36,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext) {
     );
   if (path === "/discord" && req.method === "POST")
     return interact(env, req, ctx);
-  if (path.startsWith("/hooks/")) return hook(env, url, req);
+  if (path.startsWith("/hooks/")) return hook(env, url, req, ctx);
   if (path === "/connect" && get) {
     if (!url.searchParams.get("state") || !url.searchParams.get("scope"))
       return message(
@@ -89,5 +90,6 @@ export default {
   },
   async scheduled(_controller, env) {
     await clean(env);
+    await retryAlerts(env);
   },
 } satisfies ExportedHandler<Env>;

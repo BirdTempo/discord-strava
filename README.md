@@ -15,6 +15,10 @@ Use Strava in Discord. Open a personal activity card, inspect splits or sensor d
 
 **Warning** Keep the code and link private. Use only your own code. Never send your token to support.
 
+## Get private alerts
+
+Run `/pace status`. Select **Enable private alerts**. Each new activity alert includes **View on Strava** and [steps to share the link with friends](docs/athlete.md#share-an-activity-with-friends). Use **Turn off alerts** to stop them.
+
 ## What the app does
 
 | Goal                      | Commands after `/pace`                                    |

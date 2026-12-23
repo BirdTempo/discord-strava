@@ -45,6 +45,14 @@ The table counts successful v3 calls on a cold cache. It excludes the separate O
 | Check upload                            |     1 | Manual button only                                                   |
 | Disconnect                              |     0 | One OAuth revocation if an account exists                            |
 
+### Private alerts
+
+Only accounts with an alert preference receive direct messages. Use `/pace status` for controls. A Strava activity create event supplies the activity ID. The alert uses zero Strava API calls. The **Activity details** button requests data only after a click.
+
+Pacebird checks the athlete, event age and consent time. It saves a job before it acknowledges the webhook. It uses an encrypted ID and a digest to prevent duplicate jobs. The Worker checks that Discord returned a one-to-one DM with the correct recipient. Each delivery uses a stable Discord nonce.
+
+The Worker first attempts delivery after the webhook response. The cleanup job retries up to five due jobs per ten-minute run. Each job permits four attempts. A Discord 403 pauses alerts. A user can enable alerts again through status. Opt-out and account deletion remove queued jobs. Activity deletion cancels the corresponding job. A missed event or exhausted retry budget can cause a missed alert. Use `/pace recent` to check.
+
 ### Route preview
 
 The Worker draws the first activity on each recent page from `map.summary_polyline`. It uses the GPS path in the list response. It requests no map tiles or extra Strava data. Discord receives a private PNG attachment. The Worker creates no public image URL. If the path is unavailable or Discord rejects the file, Pacebird sends the text summary. It never substitutes an older route.
@@ -60,7 +68,7 @@ Pacebird uses a named [Cloudflare cache](https://developers.cloudflare.com/worke
 | Activity detail, laps, zones, traces |             10 minutes |
 | Other GET results                    |              5 minutes |
 
-Account changes, writes, activity webhooks, and access or resource errors invalidate the athlete cache. A version change blocks reuse across sites. Old ciphertext expires automatically. A disconnect removes the account and its cache version. The app never saves activity details or file contents to D1.
+Account changes, writes, activity webhooks, and access or resource errors invalidate the athlete cache. A version change blocks reuse across sites. Old ciphertext expires automatically. A disconnect removes the account and its cache version. D1 stores no activity descriptions, maps or file contents. It keeps an encrypted activity ID until delivery, the last retry or expiry. Alert jobs expire after one day.
 
 The browser link requires a private code, single-use state and a secure browser cookie. D1 stores encrypted tokens with both account IDs as authenticated data. A 12-second lease protects refresh token rotation. The Worker renews tokens on demand near expiry. It uses the [OAuth revoke endpoint](https://developers.strava.com/docs/authentication/) for disconnects.
 

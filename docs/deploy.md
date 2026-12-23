@@ -69,7 +69,7 @@ Enter the first five values in `.dev.vars` with a local editor.
 | STRAVA_CLIENT_ID       | Strava client ID                              |
 | STRAVA_CLIENT_SECRET   | Strava client secret                          |
 
-Leave `VAULT_KEY` and `HOOK_KEY` empty for production setup. Run `npm run activate`. The script checks both app identities and creates random keys in `.env.keys` on first use. It sends six values to Worker secrets. It keeps the Discord bot token local. It verifies the webhook, endpoint and number of commands.
+Leave `VAULT_KEY` and `HOOK_KEY` empty for production setup. Run `npm run activate`. The script checks both app identities and creates random keys in `.env.keys` on first use. It sends seven values to Worker secrets. The Worker uses the Discord bot token to send private alerts. It verifies the webhook, endpoint and number of commands.
 
 **Warning** Back up `.env.keys` and `.dev.vars` in an approved secret store. Keep the keys separate for each environment. The Worker needs the original vault key to decrypt existing accounts. Never regenerate that key for an existing database.
 
@@ -82,8 +82,9 @@ For local integration tests with test apps, use separate random 32-byte hexadeci
 3. Enter `/pace help`. Verify that Discord marks the reply private.
 4. Use `/pace connect` with a test athlete. Verify the domain before you approve access.
 5. Use `/pace recent`. Select an activity. Check units, splits and a sensor chart.
-6. Test a public meetup only in a dedicated test channel. Join from a second account. Verify that only the host can cancel.
-7. Use `/pace disconnect confirm:True` for the test account. Check the deletion reply and Strava access list.
+6. Run `/pace status`. Enable private alerts. Check the next private activity link. Turn off alerts if necessary.
+7. Test a public meetup only in a dedicated test channel. Join from a second account. Verify that only the host can cancel.
+8. Use `/pace disconnect confirm:True` for the test account. Check the deletion reply and Strava access list.
 
 ## Recovery
 

@@ -1,3 +1,4 @@
+import { alertControls, setAlerts } from "./alerts.ts";
 import { upload } from "./upload.ts";
 import { account, begin, disconnect, reconnect } from "./account.ts";
 import { browse } from "./browse.ts";
@@ -19,7 +20,7 @@ export async function execute(env: Env, uid: string, cmd: string, o: Args) {
         "**Explore**   `routes`  ·  `route`  ·  `segments`  ·  `segment`  ·  `efforts`",
         "**Changes**   `log`  ·  `upload`  ·  `edit`  ·  `star`  ·  Select edit access first.",
         "**Public**   `/pace meetup` publishes the details you enter. All other replies are private.",
-        "Use `/pace recent` to find activity IDs.",
+        "Use `/pace status` to manage private alerts. Use `/pace recent` to find activity IDs.",
       ].join("\n\n"),
       [
         link("Guide", env.PUBLIC_URL + "/#commands"),
@@ -35,7 +36,11 @@ export async function execute(env: Env, uid: string, cmd: string, o: Args) {
     return card("Account deletion", await disconnect(env, uid));
   if (groupActions.includes(cmd) || cmd === "meetup")
     return meetup(env, uid, cmd, o);
-  if (cmd !== "upload-status" && !commands.some((c) => c.name === cmd))
+  if (
+    cmd !== "alerts" &&
+    cmd !== "upload-status" &&
+    !commands.some((c) => c.name === cmd)
+  )
     throw new Notice("Use `/pace help` for commands.");
   if (cmd === "connect") {
     await reserve(env, "connect:" + (await digest(uid)), 600, 6);
@@ -48,13 +53,16 @@ export async function execute(env: Env, uid: string, cmd: string, o: Args) {
   }
   const a = await account(env, uid);
   if (!a) throw new Notice(reconnect);
-  if (cmd === "status")
+  if (cmd === "alerts") return setAlerts(env, uid, o.id);
+  if (cmd === "status") {
+    const { state, control } = await alertControls(env, uid);
     return card(
       "Connected",
-      `Athlete ${a.athlete}   ·   ${a.units}\nPermissions   \`${a.scopes}\`\nUse \`/pace disconnect\` to revoke access and delete your data.`,
-      [link("Privacy", env.PUBLIC_URL + "/privacy")],
+      `Athlete ${a.athlete}   ·   ${a.units}\nPrivate alerts   ${state}\nPermissions   \`${a.scopes}\`\nUse \`/pace disconnect\` to revoke access and delete your data.`,
+      [control, link("Privacy", env.PUBLIC_URL + "/privacy")],
       "settings/apps",
     );
+  }
   if (cmd === "units") {
     if (!["metric", "imperial"].includes(o.system))
       throw new Notice("Choose metric or imperial.");

@@ -1,3 +1,4 @@
+import { deliverAlert, queueActivity } from "./alerts.ts";
 import {
   decode,
   digest,
@@ -249,7 +250,12 @@ export async function disconnect(env: Env, uid: string) {
   }
   return "Pacebird deleted your account data and meetup records. Remove old public invites in Discord.";
 }
-export async function hook(env: Env, url: URL, req: Request) {
+export async function hook(
+  env: Env,
+  url: URL,
+  req: Request,
+  ctx?: ExecutionContext,
+) {
   const p = url.searchParams;
   if (
     !env.HOOK_KEY ||
@@ -269,14 +275,17 @@ export async function hook(env: Env, url: URL, req: Request) {
     aspect_type: string;
     object_id: number;
     owner_id: number;
+    event_time?: number;
     updates?: { authorized?: string };
   };
   if (event?.object_type === "activity") {
-    await sql(
-      env,
-      "UPDATE accounts SET cache_version=hex(randomblob(16)) WHERE athlete=?",
-      validId(event.owner_id),
-    ).run();
+    const key = await queueActivity(env, event);
+    if (key && ctx)
+      ctx.waitUntil(
+        deliverAlert(env, key).catch(() =>
+          console.error({ event: "alert_task_failed" }),
+        ),
+      );
   }
   if (
     event?.object_type === "athlete" &&

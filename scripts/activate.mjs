@@ -118,6 +118,7 @@ async function main() {
   const secrets = {
     DISCORD_APPLICATION_ID: id,
     DISCORD_PUBLIC_KEY: key,
+    DISCORD_BOT_TOKEN: bot,
     STRAVA_CLIENT_ID: client_id,
     STRAVA_CLIENT_SECRET: client_secret,
     VAULT_KEY,

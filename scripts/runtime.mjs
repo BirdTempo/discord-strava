@@ -1,3 +1,4 @@
+import { setAlerts, queueActivity, deliverAlert } from "../src/alerts.ts";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { readFileSync, readdirSync } from "node:fs";
 import { strict as assert } from "node:assert";
@@ -85,6 +86,44 @@ try {
   assert.equal(calls, 1);
   await assert.rejects(budget(e, false), /request limit/);
   await budget(e, true);
+  e.DISCORD_BOT_TOKEN = "test";
+  await setAlerts(e, "9", "on");
+  const event = {
+    object_id: 42,
+    owner_id: 23,
+    aspect_type: "create",
+    event_time: Math.floor(Date.now() / 1000),
+  };
+  const key = await queueActivity(e, event);
+  assert.ok(key);
+  assert.equal(await queueActivity(e, event), undefined);
+  let deliveries = 0;
+  globalThis.fetch = (url, ...args) => {
+    if (url === "https://discord.com/api/v10/users/@me/channels")
+      return Promise.resolve(
+        Response.json({ id: "102", type: 1, recipients: [{ id: "9" }] }),
+      );
+    if (url === "https://discord.com/api/v10/channels/102/messages") {
+      deliveries++;
+      return Promise.resolve(Response.json({}));
+    }
+    return original(url, ...args);
+  };
+  try {
+    await deliverAlert(e, key);
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert.equal(deliveries, 1);
+  assert.equal(
+    (await e.DB.prepare("SELECT box FROM alert_jobs").first()).box,
+    null,
+  );
+  await setAlerts(e, "9", "off");
+  assert.equal(await e.DB.prepare("SELECT * FROM alert_jobs").first(), null);
+  console.log(
+    "Local D1 alert check passed. One mock DM for two identical events.",
+  );
   await clean(e);
   console.log(
     "Local D1 and Cache API passed. Two reads used one load. The read cap preserved the upload budget.",
