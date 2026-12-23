@@ -2,6 +2,7 @@ import { Notice, validId } from "./core.ts";
 import type { Item } from "./fitness.ts";
 
 export type Reply = ReturnType<typeof card> & {
+  content?: string;
   route?: { image: Blob; label: string; lines: string[] };
 };
 export type Args = Record<string, string>;

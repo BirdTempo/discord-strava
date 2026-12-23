@@ -159,3 +159,167 @@ test("a transient failure retries the same job once with the same nonce", async 
     JSON.parse(calls[4].body).nonce,
   );
 });
+
+async function autoSetup(t, { record = {}, member, send } = {}) {
+  const e = env();
+  e.DISCORD_BOT_TOKEN = "test";
+  const calls = intercept(t, (url, options) => {
+    if (url.endsWith("/token")) return grant();
+    if (url.startsWith(e.FITNESS_API))
+      return Response.json({
+        id: url.split("/").at(-1),
+        athlete: { id: 23 },
+        visibility: "everyone",
+        start_date: new Date().toISOString(),
+        name: "Do not post",
+        distance: 123,
+        ...record,
+      });
+    if (url.endsWith("/guilds/8/members/9"))
+      return member ? member(e) : Response.json({ user: { id: "9" } });
+    if (url.endsWith("/channels/112/messages"))
+      return send ? send(options) : Response.json({});
+    if (url.endsWith("/users/@me/channels")) return direct();
+    if (url.endsWith("/channels/101/messages")) return Response.json({});
+    return new Response(null, { status: 404 });
+  });
+  await linked(e);
+  await sql(
+    e,
+    "INSERT INTO channel_preferences(uid,guild,channel,since) VALUES ('9','8','112',?)",
+    now() - 1,
+  ).run();
+  return {
+    e,
+    calls,
+    posts: () => calls.filter((c) => c.url.endsWith("/channels/112/messages")),
+  };
+}
+
+test("a duplicate webhook produces one channel URL, one read and an independent private alert", async (t) => {
+  const { e, calls, posts } = await autoSetup(t);
+  await execute(e, "9", "alerts", { id: "on" });
+  const url = e.PUBLIC_URL + "/hooks/" + (await digest(e.HOOK_KEY));
+  const tasks = [];
+  for (let n = 0; n < 2; n++) {
+    const response = await worker.fetch(
+      new Request(url, { method: "POST", body: JSON.stringify(event()) }),
+      e,
+      { waitUntil: (task) => tasks.push(task) },
+    );
+    assert.equal(response.status, 200);
+  }
+  await Promise.all(tasks);
+  assert.equal(tasks.length, 1);
+  assert.equal(calls.filter((c) => c.url.startsWith(e.FITNESS_API)).length, 1);
+  assert.equal(posts().length, 1);
+  const { nonce, ...message } = JSON.parse(posts()[0].body);
+  assert.deepEqual(message, {
+    content: "https://www.strava.com/activities/9876543210987654321",
+    allowed_mentions: { parse: [] },
+    enforce_nonce: true,
+  });
+  const dm = calls.find((c) => c.url.endsWith("/channels/101/messages"));
+  assert.notEqual(nonce, JSON.parse(dm.body).nonce);
+  assert.equal(
+    (await sql(e, "SELECT box FROM channel_jobs").first()).box,
+    null,
+  );
+});
+
+for (const [label, record] of Object.entries({
+  private: { visibility: "only_me" },
+  followers: { visibility: "followers_only" },
+  unknown: { visibility: undefined },
+  inconsistent: { private: true },
+  prior: { start_date: "2020-01-01T00:00:00Z" },
+  foreign: { athlete: { id: 11 } },
+  mismatch: { id: "999" },
+})) {
+  test("automatic posts skip " + label + " activities", async (t) => {
+    const { e, calls, posts } = await autoSetup(t, { record });
+    await deliverAlert(e, await queueActivity(e, event()));
+    assert.equal(posts().length, 0);
+    assert.equal(calls.length, 2);
+    assert.equal(
+      (await sql(e, "SELECT box FROM channel_jobs").first()).box,
+      null,
+    );
+  });
+}
+
+test("channel opt-out during delivery blocks the post", async (t) => {
+  const { e, posts } = await autoSetup(t, {
+    member: async (e) => {
+      await sql(e, "DELETE FROM channel_preferences WHERE uid='9'").run();
+      return Response.json({ user: { id: "9" } });
+    },
+  });
+  await deliverAlert(e, await queueActivity(e, event()));
+  assert.equal(posts().length, 0);
+  assert.equal(await sql(e, "SELECT * FROM channel_jobs").first(), null);
+});
+
+test("departure from a server pauses automatic posts but preserves private alerts", async (t) => {
+  const { e, calls, posts } = await autoSetup(t, {
+    member: () => new Response(null, { status: 404 }),
+  });
+  await execute(e, "9", "alerts", { id: "on" });
+  await deliverAlert(e, await queueActivity(e, event()));
+  assert.equal(posts().length, 0);
+  assert.equal(
+    (await sql(e, "SELECT blocked FROM channel_preferences").first()).blocked,
+    1,
+  );
+  assert.equal(
+    (await sql(e, "SELECT blocked FROM alert_preferences").first()).blocked,
+    0,
+  );
+  assert.equal(
+    calls.filter((c) => c.url.endsWith("/channels/101/messages")).length,
+    1,
+  );
+});
+
+test("automatic posts respect consent time, activity deletion and account removal", async (t) => {
+  const { e, calls } = await autoSetup(t);
+  assert.equal(
+    await queueActivity(e, event({ event_time: now() - 10 })),
+    undefined,
+  );
+  assert.equal(
+    await queueActivity(e, event({ aspect_type: "update" })),
+    undefined,
+  );
+  const first = await queueActivity(e, event());
+  await queueActivity(e, event({ aspect_type: "delete" }));
+  await deliverAlert(e, first);
+  assert.equal(calls.length, 1);
+  const next = await queueActivity(e, event({ object_id: 27 }));
+  await execute(e, "9", "disconnect", { confirm: "true" });
+  await deliverAlert(e, next);
+  assert.equal(await sql(e, "SELECT * FROM channel_preferences").first(), null);
+  assert.equal(await sql(e, "SELECT * FROM channel_jobs").first(), null);
+  assert.equal(calls.filter((c) => c.url.startsWith(e.FITNESS_API)).length, 0);
+});
+
+test("channel retries reuse the nonce and do not repeat a successful DM", async (t) => {
+  let count = 0;
+  const { e, posts, calls } = await autoSetup(t, {
+    send: () =>
+      ++count === 1 ? new Response(null, { status: 429 }) : Response.json({}),
+  });
+  await execute(e, "9", "alerts", { id: "on" });
+  const key = await queueActivity(e, event());
+  await Promise.all([deliverAlert(e, key), deliverAlert(e, key)]);
+  assert.equal(posts().length, 1);
+  await sql(e, "UPDATE channel_jobs SET due=0").run();
+  await retryAlerts(e);
+  assert.equal(posts().length, 2);
+  assert.equal(posts()[0].body, posts()[1].body);
+  assert.equal(calls.filter((c) => c.url.startsWith(e.FITNESS_API)).length, 1);
+  assert.equal(
+    calls.filter((c) => c.url.endsWith("/channels/101/messages")).length,
+    1,
+  );
+});

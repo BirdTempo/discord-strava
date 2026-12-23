@@ -1,4 +1,9 @@
-import { addChannelButton, postLink } from "./channel.ts";
+import {
+  addChannelButton,
+  postLink,
+  autoAction,
+  autoControls,
+} from "./channel.ts";
 import { execute, groupActions } from "./commands.ts";
 import { activityUrl, card, type Args, type Reply } from "./cards.ts";
 import { bytes, Notice, now, once, read, utf, validId } from "./core.ts";
@@ -8,6 +13,7 @@ export type Interaction = {
   application_id: string;
   token: string;
   guild_id?: string;
+  app_permissions?: string;
   channel_id?: string;
   channel?: { type: number };
   authorizing_integration_owners?: Record<string, string>;
@@ -126,7 +132,11 @@ async function deliver(
   let payload: Reply;
   try {
     if (!(await once(env, i.id))) return;
-    payload = await execute(env, uid, cmd, args);
+    payload =
+      cmd === "auto" && i.type === 3
+        ? await autoAction(env, i, uid)
+        : await execute(env, uid, cmd, args);
+    if (cmd === "status") await autoControls(env, i, uid, payload);
     addChannelButton(i, uid, cmd, payload);
   } catch (e) {
     if (!(e instanceof Notice))

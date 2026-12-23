@@ -2,7 +2,7 @@
 
 ## Install
 
-Use the [personal link](https://discord-personal-fitness.birdtempo.com/personal) for your account. Use the [server link](https://discord-personal-fitness.birdtempo.com/install) if you manage a server. Both links request application commands. Neither requests access to message history.
+Use the [personal link](https://discord-personal-fitness.birdtempo.com/personal) for your account. Use the [server link](https://discord-personal-fitness.birdtempo.com/install) if you manage a server. The server link also adds the bot. It requests View Channel, Send Messages and Embed Links. Neither link requests access to message history.
 
 Enter `/pace` in the Discord command menu. Select a command. Enter values in the fields that Discord shows. Replace all sample IDs and dates with your values.
 
@@ -35,15 +35,28 @@ If the status says **Paused**, check your Discord privacy controls. Allow direct
 
 **Warning** Check the activity visibility and map privacy before you send the link. A preview can reveal personal details.
 
-### Post in the current server channel
+### Post new activities automatically
 
-1. Run `/pace status` in the channel where you want the link.
-2. Select **Post link here**. Enter your activity URL or numeric ID.
-3. Submit the form. All channel members can see the link. Pacebird suppresses the preview.
+1. Ask a server manager to [install Pacebird](https://discord-personal-fitness.birdtempo.com/install). Use this link again if the server has only the commands.
+2. Give the bot **View Channel**, **Send Messages** and **Embed Links** in the destination text channel.
+3. Run `/pace status` in that channel. Select **Set up automatic posts**.
+4. Check the channel name and your Strava privacy. Select **Enable in this channel**.
 
-For a one-click post, run `/pace activity id:123456789` with your own ID in the channel. Check the private activity card. Select **Post link here** to publish the URL immediately.
+Each athlete sets up one destination for their own account. No further click is necessary. Pacebird posts a URL when Strava reports a new activity with **Everyone** visibility. It skips activities that started before setup. It also skips **Followers**, **Only You** and unknown visibility. Discord controls the preview. A preview can show a map or stats.
 
-If you open an activity from **Recent activities**, the button asks you for the URL or ID. The button never copies data from a Strava response to a channel. Direct messages do not have a channel post button. If Discord denies the post, check **Send Messages** and **Use External Apps**, or paste the URL yourself.
+Use `/pace status` and select **Stop automatic posts** to cancel future posts. You can also do this in a direct message. To change channels, stop posts first. Repeat the steps in the new channel. Private alerts have separate controls. Ask a server manager to delete old posts if necessary.
+
+If the status says **Paused**, check your server membership and the bot permissions. Stop automatic posts. Set them up again in the correct channel.
+
+### Post one activity
+
+1. Run `/pace recent` in the destination channel. You can also select **Recent activities** from `/pace status`.
+2. Select **Open 1**, **Open 2**, or the number of your activity. Check the private card.
+3. Select **Share to channel**. Pacebird posts the URL immediately.
+
+For the first activity on a page, select **Share #1 to channel** directly. You can also select **Post link here** from `/pace status` to enter a URL or ID yourself.
+
+Direct messages do not have a channel post button. If Discord denies a manual post, check **Send Messages** and **Use External Apps**.
 
 ### Copy a private link
 
@@ -61,7 +74,7 @@ On a Mac, press **⌘L** in the browser, then **⌘C**. In Discord, press **⌘V
 
 The Strava mobile app also has **Share → Copy Link**. See [Strava’s link guide](https://support.strava.com/en-us/articles/15401717-how-do-i-get-and-share-links-from-strava).
 
-Repeat these steps for each activity you want to share. You can skip any activity. Pacebird never posts a link automatically. Friends need permission to view it on Strava.
+Friends need permission to view the activity on Strava.
 
 ## Read your records
 
@@ -123,6 +136,6 @@ The host joins automatically. Select **Join**, **Leave**, or **Refresh**. Only t
 
 ## Disconnect
 
-Use `/pace disconnect confirm:True` to remove your account link, preferences, invites, and RSVPs. Pacebird also requests token revocation and confirms local deletion. Old Discord messages can remain. Remove public messages separately.
+Use `/pace disconnect confirm:True` to remove your account link, preferences, queued posts, invites and RSVPs. Pacebird also requests token revocation and confirms local deletion. Old Discord messages can remain. Remove public messages separately.
 
 You can also [revoke access on Strava](https://www.strava.com/settings/apps). Contact [BirdTempo](mailto:hello@birdtempo.com) if you need help. Include the command name and approximate UTC time. Omit codes, tokens, files, and private activity data.

@@ -70,7 +70,7 @@ export async function once(env: Env, id: string, ttl = 600) {
 }
 export async function clean(env: Env) {
   await env.DB.batch(
-    ["links", "receipts", "quotas", "requests", "alert_jobs"]
+    ["links", "receipts", "quotas", "requests", "alert_jobs", "channel_jobs"]
       .map((t) => sql(env, `DELETE FROM ${t} WHERE expires<=?`, now()))
       .concat(sql(env, "DELETE FROM meetups WHERE starts<=?", now() - 86400)),
   );

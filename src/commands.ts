@@ -19,8 +19,8 @@ export async function execute(env: Env, uid: string, cmd: string, o: Args) {
         "**Activities**   `recent`  ·  `activity`  ·  `laps`  ·  `splits`  ·  `zones`  ·  `stream`",
         "**Explore**   `routes`  ·  `route`  ·  `segments`  ·  `segment`  ·  `efforts`",
         "**Changes**   `log`  ·  `upload`  ·  `edit`  ·  `star`  ·  Select edit access first.",
-        "**Channel posts**   `/pace meetup` publishes your invite. Use **Post link here** to share a URL you enter. Your stats stay private.",
-        "Use `/pace status` to manage private alerts. Use `/pace recent` to find activity IDs.",
+        "**Channel posts**   `/pace meetup` publishes your invite. Use **Share to channel** on a private activity card. Discord can show a link preview.",
+        "Use `/pace status` to manage private alerts and automatic posts. Use `/pace recent` to choose an activity.",
       ].join("\n\n"),
       [
         link("Guide", env.PUBLIC_URL + "/#commands"),

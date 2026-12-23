@@ -130,7 +130,14 @@ test("personal installs use a distinct link and cannot publish meetup details", 
     const r = await worker.fetch(new Request(e.PUBLIC_URL + "/" + path), e, {});
     const url = new URL(r.headers.get("location"));
     assert.equal(url.searchParams.get("integration_type"), kind);
-    assert.equal(url.searchParams.get("scope"), "applications.commands");
+    assert.equal(
+      url.searchParams.get("scope"),
+      kind === "1" ? "applications.commands" : "applications.commands bot",
+    );
+    assert.equal(
+      url.searchParams.get("permissions"),
+      kind === "1" ? null : "19456",
+    );
   }
   const send = await chat();
   const calls = intercept(t, () => Response.json({}));
@@ -317,10 +324,10 @@ const server = {
   authorizing_integration_owners: { 0: "8" },
   member: { user: { id: "9" }, permissions: "2048" },
 };
-const channelButton = (payload) =>
+const channelButton = (payload, label = "Post link here") =>
   payload.components
     .flatMap((r) => r.components)
-    .find((c) => c.label === "Post link here");
+    .find((c) => c.label === label);
 
 test("an activity ID entered in Discord can be posted only by its author in the original channel", async (t) => {
   const e = env();
@@ -342,7 +349,10 @@ test("an activity ID entered in Discord can be posted only by its author in the 
     },
   };
   assert.equal((await (await send(cmd)).json()).data.flags, 64);
-  const button = channelButton(JSON.parse(calls.at(-1).body));
+  const button = channelButton(
+    JSON.parse(calls.at(-1).body),
+    "Share to channel",
+  );
   assert.ok(button);
   const action = {
     ...server,
@@ -363,7 +373,6 @@ test("an activity ID entered in Discord can be posted only by its author in the 
     type: 4,
     data: {
       content: "https://www.strava.com/activities/314",
-      flags: 4,
       allowed_mentions: { parse: [] },
     },
   });
@@ -371,7 +380,7 @@ test("an activity ID entered in Discord can be posted only by its author in the 
   assert.equal(calls.length, 3);
 });
 
-test("status and recent cards ask for a user-supplied link and never publish API data", async (t) => {
+test("status accepts an optional manual URL and strips extra parameters", async (t) => {
   const e = env();
   const calls = intercept(t, (url) =>
     url.endsWith("/token")
@@ -389,8 +398,7 @@ test("status and recent cards ask for a user-supplied link and never publish API
   });
   const status = JSON.parse(calls.at(-1).body);
   assert.ok(channelButton(status));
-  await send({ ...server, id: "80", type: 3, data: { custom_id: "recent" } });
-  const button = channelButton(JSON.parse(calls.at(-1).body));
+  const button = channelButton(status);
   const modal = await (
     await send({
       ...server,
@@ -426,10 +434,9 @@ test("status and recent cards ask for a user-supplied link and never publish API
   ).json();
   assert.deepEqual(result.data, {
     content: "https://www.strava.com/activities/9876543210987654321",
-    flags: 4,
     allowed_mentions: { parse: [] },
   });
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 2);
 });
 
 test("personal installs respect external app permissions and never post from a DM", async (t) => {
@@ -473,5 +480,134 @@ test("personal installs respect external app permissions and never post from a D
       ).json()
     ).type,
     9,
+  );
+});
+
+test("one click shares the selected URL with native previews and no extra read", async (t) => {
+  const e = env();
+  const second = { ...activity, id: "9876543210987654321", name: "Second" };
+  const calls = intercept(t, (url) => {
+    if (url.endsWith("/token")) return grant();
+    if (url.includes("/athlete/activities?"))
+      return Response.json([mapped, second]);
+    if (url.endsWith("/activities/" + second.id)) return Response.json(second);
+    return Response.json({});
+  });
+  await linked(e);
+  const send = await chat(e);
+  let serial = 460;
+  const click = async (message, label) => {
+    for (const row of message.components) assert.ok(row.components.length <= 5);
+    return (
+      await send({
+        ...server,
+        id: String(++serial),
+        type: 3,
+        data: { custom_id: channelButton(message, label).custom_id },
+      })
+    ).json();
+  };
+  await send({
+    ...server,
+    type: 2,
+    data: { name: "pace", options: [{ name: "status" }] },
+  });
+  const status = JSON.parse(calls.at(-1).body);
+  assert.equal((await click(status, "Recent activities")).data.flags, 64);
+  const list = JSON.parse(calls.at(-1).body.get("payload_json"));
+  assert.match(list.content, /preview/);
+  assert.deepEqual(await click(list, "Share #1 to channel"), {
+    type: 4,
+    data: {
+      content: "https://www.strava.com/activities/314",
+      allowed_mentions: { parse: [] },
+    },
+  });
+  assert.equal((await click(list, "Open 2")).data.flags, 64);
+  const detail = JSON.parse(calls.at(-1).body);
+  assert.match(detail.content, /<#112>/);
+  assert.deepEqual(await click(detail, "Share to channel"), {
+    type: 4,
+    data: {
+      content: "https://www.strava.com/activities/" + second.id,
+      allowed_mentions: { parse: [] },
+    },
+  });
+  assert.equal(calls.filter((c) => c.url.startsWith(e.FITNESS_API)).length, 2);
+});
+
+test("only the athlete can opt in to a verified server text channel and stop from a DM", async (t) => {
+  const e = env();
+  e.DISCORD_BOT_TOKEN = "test";
+  const calls = intercept(t, (url) => {
+    if (url.endsWith("/token")) return grant();
+    if (url.endsWith("/channels/112"))
+      return Response.json({ id: "112", type: 0, guild_id: "8" });
+    return Response.json({});
+  });
+  await linked(e);
+  const send = await chat(e);
+  const context = { ...server, app_permissions: "19456", channel: { type: 0 } };
+  let serial = 100;
+  const issue = async (custom, overrides = {}) => {
+    const reply = await send({
+      ...context,
+      id: String(++serial),
+      type: custom ? 3 : 2,
+      data: custom
+        ? { custom_id: custom }
+        : { name: "pace", options: [{ name: "status" }] },
+      ...overrides,
+    });
+    assert.equal((await reply.json()).data.flags, 64);
+    return JSON.parse(calls.at(-1).body);
+  };
+  const button = channelButton(
+    await issue(),
+    "Set up automatic posts",
+  ).custom_id;
+  const confirmation = await issue(button);
+  assert.match(confirmation.embeds[0].description, /Everyone/);
+  const enable = channelButton(
+    confirmation,
+    "Enable in this channel",
+  ).custom_id;
+  for (const bad of [
+    { guild_id: undefined },
+    { channel_id: "200" },
+    { member: { user: { id: "2" }, permissions: "8" } },
+    { member: { user: { id: "9" }, permissions: "0" } },
+    { authorizing_integration_owners: { 1: "9" } },
+    { app_permissions: "0" },
+    { channel: { type: 11 } },
+  ]) {
+    await issue(enable, bad);
+    assert.equal(
+      await e.DB.prepare("SELECT * FROM channel_preferences").first(),
+      null,
+    );
+  }
+  assert.match((await issue(enable)).embeds[0].title, /posts on/);
+  const dest = await e.DB.prepare("SELECT * FROM channel_preferences").first();
+  assert.equal(dest.channel, "112");
+  assert.equal(dest.uid, "9");
+  const dm = {
+    guild_id: undefined,
+    channel_id: "100",
+    member: undefined,
+    user: { id: "9" },
+  };
+  const status = await issue(null, dm);
+  assert.match(status.embeds[0].description, /<#112>/);
+  assert.equal(channelButton(status, "Set up automatic posts"), undefined);
+  await issue(channelButton(status, "Stop automatic posts").custom_id, dm);
+  assert.equal(
+    await e.DB.prepare("SELECT * FROM channel_preferences").first(),
+    null,
+  );
+  assert.ok(
+    !calls.some(
+      (c) => c.url.endsWith("/messages") || c.url.startsWith(e.FITNESS_API),
+    ),
   );
 });

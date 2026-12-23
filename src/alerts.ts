@@ -1,3 +1,7 @@
+import { DeliveryError, discord } from "./discord.ts";
+import { account } from "./account.ts";
+import { fitness } from "./fitness.ts";
+import { channelMessage } from "./channel.ts";
 import { activityUrl, button, card, getLinkButton, link } from "./cards.ts";
 import { bytes, digest, hex, Notice, now, read, sql, validId } from "./core.ts";
 import { encryptResult, decryptResult } from "./vault.ts";
@@ -7,8 +11,9 @@ const guide =
 const instructions = [
   "**Share with friends**",
   "1. Check who can see your activity and map on Strava.",
-  "2. Select **Get link** in the alert. Copy the private reply. You can also copy the URL from your browser’s address bar.",
-  "3. Paste the link in your Discord channel. Check the preview before you send it.",
+  "2. Use `/pace recent` in your Discord channel. Open the activity. Select **Share to channel**. Discord can show a preview.",
+  "3. For automatic posts, use `/pace status` in the channel. Select **Set up automatic posts**.",
+  "To copy the URL, use **Get link** or your browser’s address bar.",
   "",
   "In the Strava mobile app, you can also tap **Share → Copy Link**.",
   "Strava controls who can open the link. Use `/pace status` to manage private alerts.",
@@ -59,6 +64,9 @@ export async function setAlerts(env: Env, uid: string, action: string) {
   );
 }
 
+const targets = ["alert", "channel"] as const;
+type Target = (typeof targets)[number];
+
 type Event = {
   aspect_type: string;
   object_id: number | string;
@@ -79,7 +87,11 @@ export async function queueActivity(env: Env, event: Event) {
   const uid = preference.uid;
   const key = await digest("activity:" + uid + ":" + owner + ":" + id);
   if (event.aspect_type === "delete") {
-    await sql(env, "DELETE FROM alert_jobs WHERE event_key=?", key).run();
+    await env.DB.batch(
+      targets.map((target) =>
+        sql(env, "DELETE FROM " + target + "_jobs WHERE event_key=?", key),
+      ),
+    );
     return;
   }
   // Strava sends UTC seconds. Ignore old events and any that precede consent.
@@ -92,125 +104,162 @@ export async function queueActivity(env: Env, event: Event) {
   )
     return;
   const box = hex(await encryptResult(env, key, id));
-  const added = await sql(
-    env,
-    `INSERT OR IGNORE INTO alert_jobs(event_key,uid,box,due,expires)
- SELECT ?,p.uid,?,?,? FROM alert_preferences p JOIN accounts a ON a.uid=p.uid
- WHERE p.uid=? AND a.athlete=? AND p.since<=? AND p.blocked=0 RETURNING event_key`,
-    key,
-    box,
-    time,
-    time + 86400,
-    uid,
-    owner,
-    created,
-  ).first();
-  return added ? key : undefined;
+  // Commit both destinations together. An account can use either or both.
+  const added = await env.DB.batch(
+    targets.map((target) =>
+      sql(
+        env,
+        `INSERT OR IGNORE INTO ${target}_jobs(event_key,uid,box,due,expires)
+ SELECT ?,p.uid,?,?,? FROM ${target}_preferences p JOIN accounts a ON a.uid=p.uid
+ WHERE p.uid=? AND a.athlete=? AND p.since<=? AND p.blocked=0`,
+        key,
+        box,
+        time,
+        time + 86400,
+        uid,
+        owner,
+        created,
+      ),
+    ),
+  );
+  return added.some((result) => result.meta.changes > 0) ? key : undefined;
 }
 
-class DeliveryError extends Error {
-  blocked: boolean;
-  delay: number;
-  constructor(blocked: boolean, delay: number) {
-    super("Discord delivery failed");
-    this.blocked = blocked;
-    this.delay = delay;
-  }
+type Job = { uid: string; box: string; attempts: number };
+
+async function directMessage(env: Env, uid: string, activity: string) {
+  const dm = await discord(env, "users/@me/channels", { recipient_id: uid });
+  const channel = JSON.parse(await read(dm)) as {
+    id: string;
+    type: number;
+    recipients?: { id: string }[];
+  };
+  if (
+    channel.type !== 1 ||
+    channel.recipients?.length !== 1 ||
+    channel.recipients[0].id !== uid
+  )
+    throw new DeliveryError(true, 0);
+  const url = activityUrl(activity);
+  const message = card("New Strava activity", url + "\n\n" + instructions, [
+    link("View on Strava", url),
+    getLinkButton(uid, activity),
+    button("Activity details", "activity:" + activity),
+    button("Turn off alerts", "alerts:off"),
+  ]);
+  return { channel: validId(channel.id), message };
 }
-async function post(env: Env, path: string, body: object) {
-  const response = await fetch("https://discord.com/api/v10/" + path, {
-    method: "POST",
-    redirect: "error",
-    signal: AbortSignal.timeout(5000),
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: "Bot " + env.DISCORD_BOT_TOKEN,
-    },
-    body: JSON.stringify(body),
-  });
-  if (!response.ok) {
-    const retry = Math.ceil(Number(response.headers.get("retry-after")) || 0);
-    await response.body?.cancel();
-    throw new DeliveryError(response.status === 403, retry);
-  }
-  return response;
+
+async function automaticMessage(env: Env, uid: string, activity: string) {
+  const dest = await sql(
+    env,
+    "SELECT channel,guild,since FROM channel_preferences WHERE uid=? AND blocked=0",
+    uid,
+  ).first<{ channel: string; guild: string; since: number }>();
+  const a = await account(env, uid);
+  if (!dest || !a) return;
+  // The webhook has no visibility field. Require a matching public activity.
+  const record = await fitness(
+    env,
+    a,
+  )<{
+    id: string | number;
+    athlete?: { id: string | number };
+    visibility?: string;
+    private?: boolean;
+    start_date: string;
+  }>("/activities/" + activity);
+  if (
+    record.visibility !== "everyone" ||
+    record.private === true ||
+    String(record.id) !== activity ||
+    String(record.athlete?.id) !== a.athlete ||
+    !(Date.parse(record.start_date) >= dest.since * 1000)
+  )
+    return;
+  // Stop if the athlete has left the server or the bot has lost access.
+  const member = await discord(
+    env,
+    "guilds/" + validId(dest.guild) + "/members/" + validId(uid),
+  );
+  const data = JSON.parse(await read(member));
+  if (data?.user?.id !== uid || data.pending) throw new DeliveryError(true, 0);
+  return { channel: validId(dest.channel), message: channelMessage(activity) };
 }
 
 export async function deliverAlert(env: Env, key: string) {
+  await Promise.all(targets.map((target) => deliver(env, key, target)));
+}
+
+async function deliver(env: Env, key: string, target: Target) {
+  const jobs = target + "_jobs";
+  const prefs = target + "_preferences";
   // A lease keeps webhook delivery and the scheduled retry from sending the same alert.
   const job = await sql(
     env,
-    `UPDATE alert_jobs SET attempts=attempts+1,due=?
+    `UPDATE ${jobs} SET attempts=attempts+1,due=?
  WHERE event_key=? AND box IS NOT NULL AND due<=? AND expires>? AND attempts<4
- AND uid IN (SELECT uid FROM alert_preferences WHERE blocked=0)
+ AND uid IN (SELECT uid FROM ${prefs} WHERE blocked=0)
  RETURNING uid,box,attempts`,
     now() + 60,
     key,
     now(),
     now(),
-  ).first<{ uid: string; box: string; attempts: number }>();
+  ).first<Job>();
   if (!job) return;
   try {
     const activity = validId(
       await decryptResult<string>(env, key, bytes(job.box).buffer),
     );
-    const dm = await post(env, "users/@me/channels", { recipient_id: job.uid });
-    const channel = JSON.parse(await read(dm)) as {
-      id: string;
-      type: number;
-      recipients?: { id: string }[];
-    };
-    // Never accept a channel ID from the webhook or the caller.
-    if (
-      channel.type !== 1 ||
-      channel.recipients?.length !== 1 ||
-      channel.recipients[0].id !== job.uid
-    )
-      throw new DeliveryError(true, 0);
-    const stillActive = await sql(
-      env,
-      `SELECT 1 FROM alert_jobs j JOIN alert_preferences p ON p.uid=j.uid
+    const outgoing =
+      target === "alert"
+        ? await directMessage(env, job.uid, activity)
+        : await automaticMessage(env, job.uid, activity);
+    if (outgoing) {
+      const stillActive = await sql(
+        env,
+        `SELECT 1 FROM ${jobs} j JOIN ${prefs} p ON p.uid=j.uid
  WHERE j.event_key=? AND j.box=? AND p.blocked=0`,
-      key,
-      job.box,
-    ).first();
-    if (!stillActive) return;
-    const url = activityUrl(activity);
-    const message = card("New Strava activity", url + "\n\n" + instructions, [
-      link("View on Strava", url),
-      getLinkButton(job.uid, activity),
-      button("Activity details", "activity:" + activity),
-      button("Turn off alerts", "alerts:off"),
-    ]);
-    const receipt = await post(
-      env,
-      "channels/" + validId(channel.id) + "/messages",
-      { ...message, nonce: key.slice(0, 24), enforce_nonce: true },
-    );
-    await receipt.body?.cancel();
+        key,
+        job.box,
+      ).first();
+      if (!stillActive) return;
+      const receipt = await discord(
+        env,
+        "channels/" + outgoing.channel + "/messages",
+        {
+          ...outgoing.message,
+          nonce: (target === "alert" ? "a" : "c") + key.slice(0, 24),
+          enforce_nonce: true,
+        },
+      );
+      await receipt.body?.cancel();
+    }
     await sql(
       env,
-      "UPDATE alert_jobs SET box=NULL WHERE event_key=?",
+      `UPDATE ${jobs} SET box=NULL WHERE event_key=? AND box=?`,
       key,
+      job.box,
     ).run();
   } catch (error) {
     const blocked = error instanceof DeliveryError && error.blocked;
     console.warn({
       event: blocked ? "alert_blocked" : "alert_delivery_failed",
+      target,
       attempt: job.attempts,
     });
     if (blocked) {
       await env.DB.batch([
         sql(
           env,
-          "UPDATE alert_preferences SET blocked=1 WHERE uid=? AND EXISTS (SELECT 1 FROM alert_jobs WHERE event_key=? AND box=?)",
+          `UPDATE ${prefs} SET blocked=1 WHERE uid=? AND EXISTS (SELECT 1 FROM ${jobs} WHERE event_key=? AND box=?)`,
           job.uid,
           key,
           job.box,
         ),
         sql(
           env,
-          "DELETE FROM alert_jobs WHERE uid=? AND uid IN (SELECT uid FROM alert_preferences WHERE blocked=1)",
+          `DELETE FROM ${jobs} WHERE uid=? AND uid IN (SELECT uid FROM ${prefs} WHERE blocked=1)`,
           job.uid,
         ),
       ]);
@@ -221,7 +270,7 @@ export async function deliverAlert(env: Env, key: string) {
       );
       await sql(
         env,
-        "UPDATE alert_jobs SET box=CASE WHEN attempts>=4 THEN NULL ELSE box END,due=? WHERE event_key=? AND box=?",
+        `UPDATE ${jobs} SET box=CASE WHEN attempts>=4 THEN NULL ELSE box END,due=? WHERE event_key=? AND box=?`,
         now() + delay,
         key,
         job.box,
@@ -231,12 +280,16 @@ export async function deliverAlert(env: Env, key: string) {
 }
 
 export async function retryAlerts(env: Env) {
-  const jobs = await sql(
-    env,
-    `SELECT event_key FROM alert_jobs WHERE box IS NOT NULL AND due<=?
+  for (const target of targets) {
+    const jobs = await sql(
+      env,
+      `SELECT event_key FROM ${target}_jobs WHERE box IS NOT NULL AND due<=?
  AND expires>? AND attempts<4 ORDER BY due LIMIT 5`,
-    now(),
-    now(),
-  ).all<{ event_key: string }>();
-  await Promise.all(jobs.results.map((j) => deliverAlert(env, j.event_key)));
+      now(),
+      now(),
+    ).all<{ event_key: string }>();
+    await Promise.all(
+      jobs.results.map((j) => deliver(env, j.event_key, target)),
+    );
+  }
 }

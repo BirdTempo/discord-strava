@@ -31,8 +31,9 @@ async function route(req: Request, env: Env, ctx: ExecutionContext) {
     return Response.redirect(
       "https://discord.com/oauth2/authorize?client_id=" +
         env.DISCORD_APPLICATION_ID +
-        "&scope=applications.commands&integration_type=" +
-        (path === "/personal" ? "1" : "0"),
+        (path === "/personal"
+          ? "&scope=applications.commands&integration_type=1"
+          : "&scope=applications.commands%20bot&permissions=19456&integration_type=0"),
     );
   if (path === "/discord" && req.method === "POST")
     return interact(env, req, ctx);

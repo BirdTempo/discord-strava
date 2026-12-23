@@ -34,8 +34,8 @@ Run `npm run activate` only for initial setup, command changes or credential cha
 ### Discord
 
 1. Open the [Discord Developer Portal](https://discord.com/developers/applications). Create a dedicated application.
-2. Enable **User Install** and **Guild Install** under **Installation**. Select the `applications.commands` scope for both.
-3. Leave privileged intents off. Pacebird requires no bot permissions or persistent Gateway connection.
+2. Enable **User Install** and **Guild Install** under **Installation**. Select the `applications.commands` scope for both. Add the `bot` scope for **Guild Install**.
+3. Leave privileged intents off. For automatic posts, allow **View Channel**, **Send Messages** and **Embed Links**. Pacebird needs no Gateway connection.
 4. Copy the application ID and public key from **General Information**. Get the bot token from **Bot**.
 5. Set the privacy and terms URLs to `/privacy` and `/terms` on the HTTPS site. Use absolute URLs.
 
@@ -69,7 +69,7 @@ Enter the first five values in `.dev.vars` with a local editor.
 | STRAVA_CLIENT_ID       | Strava client ID                              |
 | STRAVA_CLIENT_SECRET   | Strava client secret                          |
 
-Leave `VAULT_KEY` and `HOOK_KEY` empty for production setup. Run `npm run activate`. The script checks both app identities and creates random keys in `.env.keys` on first use. It sends seven values to Worker secrets. The Worker uses the Discord bot token to send private alerts. It verifies the webhook, endpoint and number of commands.
+Leave `VAULT_KEY` and `HOOK_KEY` empty for production setup. Run `npm run activate`. The script checks both app identities and creates random keys in `.env.keys` on first use. It sends seven values to Worker secrets. The Worker uses the Discord bot token to send private alerts and automatic channel posts. It verifies the webhook, endpoint and number of commands.
 
 **Warning** Back up `.env.keys` and `.dev.vars` in an approved secret store. Keep the keys separate for each environment. The Worker needs the original vault key to decrypt existing accounts. Never regenerate that key for an existing database.
 
@@ -83,8 +83,9 @@ For local integration tests with test apps, use separate random 32-byte hexadeci
 4. Use `/pace connect` with a test athlete. Verify the domain before you approve access.
 5. Use `/pace recent`. Select an activity. Check units, splits and a sensor chart.
 6. Run `/pace status`. Enable private alerts. Check the next private activity link. Turn off alerts if necessary.
-7. Test a public meetup only in a dedicated test channel. Join from a second account. Verify that only the host can cancel.
-8. Use `/pace disconnect confirm:True` for the test account. Check the deletion reply and Strava access list.
+7. Verify **Set up automatic posts** in a test channel. Check the destination before you enable it. Use **Stop automatic posts** after the test.
+8. Test a public meetup only in a dedicated test channel. Join from a second account. Verify that only the host can cancel.
+9. Use `/pace disconnect confirm:True` for the test account. Check the deletion reply and Strava access list.
 
 ## Recovery
 

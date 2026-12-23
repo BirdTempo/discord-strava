@@ -19,6 +19,12 @@ Use Strava in Discord. Open a personal activity card, inspect splits or sensor d
 
 Run `/pace status`. Select **Enable private alerts**. Each new activity alert includes **View on Strava** and [steps to share the link with friends](docs/athlete.md#share-an-activity-with-friends). Use **Turn off alerts** to stop them.
 
+## Share activities in a channel
+
+[Install Pacebird on the server](https://discord-personal-fitness.birdtempo.com/install). Run `/pace status` in your chosen text channel. Select **Set up automatic posts**. Check the destination. Select **Enable in this channel**. Each athlete controls their own posts. Only new activities with **Everyone** visibility qualify.
+
+For one activity, run `/pace recent`. Open the activity. Select **Share to channel**. Discord can show a link preview with your map or stats. See the [athlete guide](docs/athlete.md#share-an-activity-with-friends).
+
 ## What the app does
 
 | Goal                      | Commands after `/pace`                                    |
@@ -30,9 +36,9 @@ Run `/pace status`. Select **Enable private alerts**. Each new activity alert in
 | Changes with confirmation | `log`, `edit`, `upload`, `star`                           |
 | Public group plans        | `meetup`                                                  |
 
-Pacebird sends personal results as private Discord replies. Use **Post link here** to send your own activity URL to the current channel. The post excludes the map, stats and preview. The `meetup` command publishes the text you enter and Discord RSVPs.
+Pacebird sends personal results as private Discord replies. The `meetup` command publishes the text you enter and Discord RSVPs.
 
-The [reference bot](https://github.com/dblock/discord-strava) inspired this independent TypeScript implementation. The [Strava API policy](https://www.strava.com/legal/api_policy) restricts personal data to its owner. Pacebird omits public activity feeds, group rankings and other athletes' data.
+The [reference bot](https://github.com/dblock/discord-strava) inspired this independent TypeScript implementation. Review the [policy notes](docs/operations.md#automatic-posts) before you enable channel posts.
 
 ## Guides
 

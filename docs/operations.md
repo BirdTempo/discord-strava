@@ -21,7 +21,7 @@ The counters reset at minutes 00, 15, 30 and 45, and at midnight UTC. A D1 state
 
 The client reconciles counters with both sets of rate headers. It respects lower provider limits and other reported usage. It never raises the configured limits based on headers. A 429 stops the request. An unknown quota response pauses all calls until the next window or the provider retry time. A normal cache hit uses no Strava quota.
 
-Each athlete can issue 12 data commands per UTC minute. This local guard includes cache hits. Link requests have a separate limit of six per ten minutes. The app makes no periodic Strava requests. The scheduled job deletes expired local records.
+Each athlete can issue 12 data commands per UTC minute. This local guard includes cache hits. Link requests have a separate limit of six per ten minutes. The app does not poll Strava. The scheduled job deletes expired records and retries due deliveries.
 
 ## Cost per action
 
@@ -30,6 +30,8 @@ The table counts successful v3 calls on a cold cache. It excludes the separate O
 | Action                                  | Calls | Reason                                                               |
 | --------------------------------------- | ----: | -------------------------------------------------------------------- |
 | Help, status, units, meetup, RSVP       |     0 | Local records only                                                   |
+| Private alert or manual link            |     0 | Reuse the existing ID                                                |
+| Automatic channel post                  |     1 | Verify the owner, visibility and start time after a create event     |
 | Connect                                 |     0 | One OAuth exchange after approval                                    |
 | Profile or gear list                    |     1 | Both use the same athlete response                                   |
 | Gear detail                             |     2 | Check the equipment list first                                       |
@@ -47,7 +49,17 @@ The table counts successful v3 calls on a cold cache. It excludes the separate O
 
 ### Channel links
 
-Pacebird accepts an activity ID from a slash command or an ID or URL from a Discord form. The channel action uses only this input. It requires the same Discord user and channel. It checks message permissions, removes query parameters and suppresses mentions and link previews. The action makes no Strava call. The channel does not receive the private activity response. Test in a private server channel with permission to post links.
+**Share to channel** uses the activity ID from the private card. **Share #1 to channel** uses the first activity on the current page. **Post link here** accepts a URL or ID. Pacebird checks the Discord user, channel and message permissions. It sends only the canonical URL. Discord can add a native preview. Pacebird suppresses mentions.
+
+### Automatic posts
+
+Install the bot with [Discord permissions](https://docs.discord.com/developers/topics/permissions) 19456. These allow View Channel, Send Messages and Embed Links. Each athlete selects one server text channel through `/pace status`. Pacebird verifies bot access and the channel ID before it saves the destination. An active destination prevents a second subscription.
+
+The [Strava webhook](https://developers.strava.com/docs/webhooks/) has no activity visibility field. A create event adds a separate encrypted job for each active destination. Pacebird uses the normal quota and activity cache. It checks the ID, owner, start time and explicit `everyone` visibility. Missing visibility prevents the post. Pacebird also checks server membership and subscription status before delivery.
+
+Private alerts and automatic posts have separate queues, leases, nonces and retry limits. Each queue permits four attempts per job. Every ten minutes the Worker retries up to five due jobs per queue. Discord 403 or 404 pauses the affected destination. A user can stop posts to clear that queue. Account deletion clears both queues. A delete event cancels queued work. Discord retains messages that it already received.
+
+Review [Strava’s API policy](https://www.strava.com/legal/api_policy), especially sections 2.3 and 6.1. The policy does not expressly authorize automatic activity links for private Discord servers. Confirm your use case with Strava before you enable this option.
 
 ### Private alerts
 
