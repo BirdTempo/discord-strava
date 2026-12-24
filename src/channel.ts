@@ -7,7 +7,7 @@ function notice(content: string) {
   return Response.json({ type: 4, data: { content, flags: 64 } });
 }
 
-function mayPost(i: Interaction) {
+export function mayPost(i: Interaction) {
   if (!i.guild_id || !i.channel_id || !i.member?.permissions) return false;
   // Discord permission bits, checked 2026-12-23. Threads use a separate send permission.
   const bits = BigInt(i.member.permissions);

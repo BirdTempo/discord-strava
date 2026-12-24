@@ -49,6 +49,10 @@ The table counts successful v3 calls on a cold cache. It excludes the separate O
 
 ### Channel links
 
+Discord fixes reply visibility at the initial response. Server commands `recent`, `activity`, `laps` and `splits` request a channel reply by default. Pacebird checks the channel permissions and the [Use External Apps permission](https://docs.discord.com/developers/topics/permissions) for personal installs. If Discord blocks a public response, Pacebird uses a private reply. Direct messages, private options and personal detail buttons always use private replies.
+
+The channel receives one canonical link. Pacebird checks the owner and **Everyone** visibility. For recent activities, it checks only the requested page of five. It never searches other pages automatically. It sends a generic notice if no link qualifies or a request fails. The owner can select **Open privately** to see the original records. The private view uses the same cache key. A separate laps endpoint can cost one extra read.
+
 **Share to channel** uses the activity ID from the private card. **Share #1 to channel** uses the first activity on the current page. **Post link here** accepts a URL or ID. Pacebird checks the Discord user, channel and message permissions. It sends only the canonical URL. Discord can add a native preview. Pacebird suppresses mentions.
 
 ### Automatic posts
@@ -69,7 +73,7 @@ Only accounts with an alert preference receive direct messages. Use `/pace statu
 
 Pacebird checks the athlete, event age and consent time. It saves a job before it acknowledges the webhook. It uses an encrypted ID and a digest to prevent duplicate jobs. The Worker checks that Discord returned a one-to-one DM with the correct recipient. Each delivery uses a stable Discord nonce.
 
-The Worker first attempts delivery after the webhook response. The cleanup job retries up to five due jobs per ten-minute run. Each job permits four attempts. A Discord 403 pauses alerts. A user can enable alerts again through status. Opt-out and account deletion remove queued jobs. Activity deletion cancels the corresponding job. A missed event or exhausted retry budget can cause a missed alert. Use `/pace recent` to check.
+The Worker first attempts delivery after the webhook response. The cleanup job retries up to five due jobs per ten-minute run. Each job permits four attempts. A Discord 403 pauses alerts. A user can enable alerts again through status. Opt-out and account deletion remove queued jobs. Activity deletion cancels the corresponding job. A missed event or exhausted retry budget can cause a missed alert. Use `/pace recent private:True` to check.
 
 ### Route preview
 

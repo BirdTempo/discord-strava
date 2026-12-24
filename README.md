@@ -6,11 +6,11 @@ Use Strava in Discord. Open a personal activity card, inspect splits or sensor d
 
 ## First activity
 
-1. Add Pacebird to your account. You do not need server permissions for this step.
+1. If your server already has Pacebird, skip this step. Otherwise, add Pacebird to your account.
 2. Enter `/pace connect` in Discord. Use a direct message if your server restricts external apps.
 3. Select **Continue**. Enter the eight characters from your private reply in the same browser within ten minutes.
 4. Review the Strava permissions. Approve activity access.
-5. Enter `/pace recent`. Check the first activity’s route map if available. Select **Open 1**.
+5. Enter `/pace recent private:True`. Check the first activity’s route map if available. Select **Open 1**.
 6. Select **Splits**, **Laps**, **Zones**, or **Elevation**.
 
 **Warning** Keep the code and link private. Use only your own code. Never send your token to support.
@@ -23,7 +23,7 @@ Run `/pace status`. Select **Enable private alerts**. Each new activity alert in
 
 [Install Pacebird on the server](https://discord-personal-fitness.birdtempo.com/install). Run `/pace status` in your chosen text channel. Select **Set up automatic posts**. Check the destination. Select **Enable in this channel**. Each athlete controls their own posts. Only new activities with **Everyone** visibility qualify.
 
-For one activity, run `/pace recent`. Open the activity. Select **Share to channel**. Discord can show a link preview with your map or stats. See the [athlete guide](docs/athlete.md#share-an-activity-with-friends).
+Run `/pace recent` in a server channel to post the latest public link on the requested page. Select **Open privately** for the full list and map. Discord can show a link preview with your map or stats. See the [athlete guide](docs/athlete.md#share-an-activity-with-friends).
 
 ## What the app does
 
@@ -36,7 +36,7 @@ For one activity, run `/pace recent`. Open the activity. Select **Share to chann
 | Changes with confirmation | `log`, `edit`, `upload`, `star`                           |
 | Public group plans        | `meetup`                                                  |
 
-Pacebird sends personal results as private Discord replies. The `meetup` command publishes the text you enter and Discord RSVPs.
+In a server, `recent`, `activity`, `laps` and `splits` post a public activity link. Select `private:True` for a private reply. Other personal commands stay private. The `meetup` command publishes the text you enter and Discord RSVPs.
 
 The [reference bot](https://github.com/dblock/discord-strava) inspired this independent TypeScript implementation. Review the [policy notes](docs/operations.md#automatic-posts) before you enable channel posts.
 

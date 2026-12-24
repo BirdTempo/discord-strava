@@ -1,14 +1,27 @@
 import { alertControls, setAlerts } from "./alerts.ts";
 import { upload } from "./upload.ts";
 import { account, begin, disconnect, reconnect } from "./account.ts";
-import { browse } from "./browse.ts";
+import { browse, channelView } from "./browse.ts";
 import { button, card, link, start, format, type Args } from "./cards.ts";
-import { commands } from "./catalog.ts";
+import { channelCommands, commands } from "./catalog.ts";
 import { digest, Notice, now, reserve, sql, validId } from "./core.ts";
 import { fitness } from "./fitness.ts";
 import { meetup } from "./meetup.ts";
 
 export const groupActions = ["join", "leave", "cancel", "refresh"];
+export async function executeChannel(
+  env: Env,
+  uid: string,
+  cmd: string,
+  o: Args,
+) {
+  if (!channelCommands.has(cmd)) throw new Notice("Use a private command.");
+  const a = await account(env, uid);
+  if (!a) throw new Notice(reconnect);
+  await reserve(env, "user:" + uid, 60, 12);
+  return channelView(env, a, cmd, o);
+}
+
 export async function execute(env: Env, uid: string, cmd: string, o: Args) {
   if (cmd === "help")
     return card(
@@ -19,8 +32,8 @@ export async function execute(env: Env, uid: string, cmd: string, o: Args) {
         "**Activities**   `recent`  ·  `activity`  ·  `laps`  ·  `splits`  ·  `zones`  ·  `stream`",
         "**Explore**   `routes`  ·  `route`  ·  `segments`  ·  `segment`  ·  `efforts`",
         "**Changes**   `log`  ·  `upload`  ·  `edit`  ·  `star`  ·  Select edit access first.",
-        "**Channel posts**   `/pace meetup` publishes your invite. Use **Share to channel** on a private activity card. Discord can show a link preview.",
-        "Use `/pace status` to manage private alerts and automatic posts. Use `/pace recent` to choose an activity.",
+        "**Channel posts**   `/pace meetup` publishes your invite. In a server, `recent`, `activity`, `laps` and `splits` post a public activity link. Discord can show a preview.",
+        "Use `/pace status` to manage private alerts and automatic posts. Use `/pace recent private:True` to see the list and map privately.",
       ].join("\n\n"),
       [
         link("Guide", env.PUBLIC_URL + "/#commands"),

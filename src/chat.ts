@@ -1,10 +1,13 @@
 import {
   addChannelButton,
+  mayPost,
   postLink,
   autoAction,
   autoControls,
 } from "./channel.ts";
-import { execute, groupActions } from "./commands.ts";
+import { channelCommands } from "./catalog.ts";
+import { noChannelResult } from "./browse.ts";
+import { execute, executeChannel, groupActions } from "./commands.ts";
 import { activityUrl, card, type Args, type Reply } from "./cards.ts";
 import { bytes, Notice, now, once, read, utf, validId } from "./core.ts";
 export type Interaction = {
@@ -123,6 +126,7 @@ async function deliver(
   cmd: string,
   args: Args,
   update: boolean,
+  view: "channel" | "blocked" | "private",
 ) {
   const endpoint =
     "https://discord.com/api/v10/webhooks/" +
@@ -132,21 +136,31 @@ async function deliver(
   let payload: Reply;
   try {
     if (!(await once(env, i.id))) return;
-    payload =
-      cmd === "auto" && i.type === 3
-        ? await autoAction(env, i, uid)
-        : await execute(env, uid, cmd, args);
-    if (cmd === "status") await autoControls(env, i, uid, payload);
-    addChannelButton(i, uid, cmd, payload);
+    if (view === "channel") {
+      payload = await executeChannel(env, uid, cmd, args);
+    } else {
+      payload =
+        cmd === "auto" && i.type === 3
+          ? await autoAction(env, i, uid)
+          : await execute(env, uid, cmd, args);
+      if (cmd === "status") await autoControls(env, i, uid, payload);
+      if (view === "blocked")
+        payload.content =
+          "Only you can see this result. Check Send Messages and Use External Apps, or ask a manager to install Pacebird on the server.";
+      else addChannelButton(i, uid, cmd, payload);
+    }
   } catch (e) {
     if (!(e instanceof Notice))
       console.error({ event: "command_error", command: cmd });
-    payload = card(
-      "Pacebird",
-      e instanceof Notice
-        ? e.message
-        : "Request failed. Check Strava before you retry a change.",
-    );
+    payload =
+      view === "channel"
+        ? noChannelResult()
+        : card(
+            "Pacebird",
+            e instanceof Notice
+              ? e.message
+              : "Request failed. Check Strava before you retry a change.",
+          );
     if (update) {
       const r = await fetch(endpoint, {
         method: "POST",
@@ -235,10 +249,35 @@ export async function interact(env: Env, req: Request, ctx: ExecutionContext) {
         },
       });
     }
-    const [action, id, page, before] = i.data.custom_id.split(":");
+    let key = i.data.custom_id;
+    if (key.startsWith("personal:")) {
+      const [, owner, target, ...rest] = key.split(":");
+      if (owner !== uid || !channelCommands.has(target))
+        return Response.json({
+          type: 4,
+          data: {
+            flags: 64,
+            content:
+              "Only the athlete can open this private view. Use the Strava link above.",
+          },
+        });
+      key = [target, ...rest].join(":");
+    }
+    const [action, id, page, before] = key.split(":");
     cmd = action;
     args = cmd === "stats" ? { sport: id } : { id, page, before };
   } else return new Response(null, { status: 400 });
+  // Discord fixes visibility at defer time. Component clicks always open personal views privately.
+  const view =
+    i.type === 2 &&
+    i.guild_id &&
+    i.channel_id &&
+    channelCommands.has(cmd) &&
+    args.private !== "true"
+      ? mayPost(i)
+        ? "channel"
+        : "blocked"
+      : "private";
   const publish = cmd === "meetup" && i.type === 2;
   const update = groupActions.includes(cmd) && i.type === 3;
   if (
@@ -253,11 +292,13 @@ export async function interact(env: Env, req: Request, ctx: ExecutionContext) {
       },
     });
   ctx.waitUntil(
-    deliver(env, i, uid, cmd, args, update).catch(() =>
+    deliver(env, i, uid, cmd, args, update, view).catch(() =>
       console.error({ event: "delivery_failed" }),
     ),
   );
   return Response.json(
-    update ? { type: 6 } : { type: 5, data: { flags: publish ? 0 : 64 } },
+    update
+      ? { type: 6 }
+      : { type: 5, data: { flags: publish || view === "channel" ? 0 : 64 } },
   );
 }

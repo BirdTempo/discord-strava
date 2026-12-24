@@ -345,7 +345,15 @@ test("an activity ID entered in Discord can be posted only by its author in the 
     type: 2,
     data: {
       name: "pace",
-      options: [{ name: "activity", options: [{ name: "id", value: "314" }] }],
+      options: [
+        {
+          name: "activity",
+          options: [
+            { name: "id", value: "314" },
+            { name: "private", value: true },
+          ],
+        },
+      ],
     },
   };
   assert.equal((await (await send(cmd)).json()).data.flags, 64);
@@ -610,4 +618,190 @@ test("only the athlete can opt in to a verified server text channel and stop fro
       (c) => c.url.endsWith("/messages") || c.url.startsWith(e.FITNESS_API),
     ),
   );
+});
+
+const inChannel = (name, options = {}, context = {}) => ({
+  ...server,
+  type: 2,
+  data: {
+    name: "pace",
+    options: [
+      {
+        name,
+        options: Object.entries(options).map(([name, value]) => ({
+          name,
+          value,
+        })),
+      },
+    ],
+  },
+  ...context,
+});
+
+test("recent in a channel shares only the latest Everyone link and keeps the full list private", async (t) => {
+  const e = env();
+  const id = "9876543210987654321";
+  const records = [
+    { ...mapped, visibility: "followers_only" },
+    { ...activity, id, visibility: "everyone" },
+    { ...activity, id: 55, visibility: "everyone" },
+  ];
+  const calls = intercept(t, (url) =>
+    url.endsWith("/token")
+      ? grant()
+      : url.startsWith(e.FITNESS_API)
+        ? Response.json(records)
+        : Response.json({}),
+  );
+  await linked(e);
+  const send = await chat(e);
+  assert.deepEqual(
+    await (
+      await send(inChannel("recent", { page: 2, before: "2026-12-01" }))
+    ).json(),
+    { type: 5, data: { flags: 0 } },
+  );
+  const post = JSON.parse(calls.at(-1).body);
+  assert.equal(post.content, "https://www.strava.com/activities/" + id);
+  assert.deepEqual(post.allowed_mentions, { parse: [] });
+  assert.doesNotMatch(
+    JSON.stringify(post),
+    /314|Track|route.png|followers|\/55|summary_polyline/,
+  );
+  assert.ok(!post.embeds?.length && !post.flags);
+  const action = {
+    ...server,
+    type: 3,
+    id: "448",
+    data: { custom_id: channelButton(post, "Open privately").custom_id },
+  };
+  const other = await send({
+    ...action,
+    id: "447",
+    member: { user: { id: "8" }, permissions: "2048" },
+  });
+  assert.ok(other.status === 401 || (await other.json()).data.flags === 64);
+  assert.equal((await (await send(action)).json()).data.flags, 64);
+  assert.ok(calls.at(-1).body instanceof FormData);
+  assert.match(calls.at(-1).body.get("payload_json"), /Track/);
+  assert.equal(calls.filter((c) => c.url.startsWith(e.FITNESS_API)).length, 1);
+});
+
+test("channel replies never publish restricted or unverified results, owner IDs or account errors", async (t) => {
+  const e = env();
+  const calls = intercept(t, (url) =>
+    url.endsWith("/token")
+      ? grant()
+      : url.startsWith(e.FITNESS_API)
+        ? Response.json([
+            { ...activity, visibility: "only_me" },
+            { ...activity, id: 555, visibility: "followers_only" },
+            { ...activity, id: 666, visibility: "everyone", private: true },
+            { ...activity, id: 777 },
+          ])
+        : Response.json({}),
+  );
+  const send = await chat(e);
+  for (const id of ["901", "902"]) {
+    if (id === "902") await linked(e);
+    assert.equal(
+      (await (await send(inChannel("recent", {}, { id }))).json()).data.flags,
+      0,
+    );
+    const output = calls.at(-1).body;
+    assert.doesNotMatch(
+      output,
+      /Track|314|555|666|777|connect|access|athlete|\/activities\//i,
+    );
+  }
+});
+
+test("personal views remain private in DMs, on request, and when Discord blocks public replies", async (t) => {
+  const e = env();
+  const calls = intercept(t, (url) =>
+    url.endsWith("/token")
+      ? grant()
+      : url.startsWith(e.FITNESS_API)
+        ? Response.json([{ ...activity, visibility: "everyone" }])
+        : Response.json({}),
+  );
+  await linked(e);
+  const send = await chat(e);
+  let serial = 750;
+  for (const cmd of [
+    inChannel("recent", { private: true }),
+    inChannel(
+      "recent",
+      {},
+      { guild_id: undefined, member: undefined, user: { id: "9" } },
+    ),
+    inChannel("recent", {}, { authorizing_integration_owners: { 1: "9" } }),
+    inChannel(
+      "recent",
+      {},
+      { member: { user: { id: "9" }, permissions: "0" } },
+    ),
+  ]) {
+    assert.equal(
+      (await (await send({ ...cmd, id: String(++serial) })).json()).data.flags,
+      64,
+    );
+    assert.match(calls.at(-1).body, /Track/);
+  }
+  assert.match(calls.at(-1).body, /Send Messages/);
+});
+
+test("activity, laps and splits share only an owned public link and reuse the same read", async (t) => {
+  const e = env();
+  const item = {
+    ...mapped,
+    visibility: "everyone",
+    average_heartrate: 126,
+    gear: { name: "Private shoes" },
+    laps: [],
+    splits_metric: [],
+  };
+  const calls = intercept(t, (url) =>
+    url.endsWith("/token")
+      ? grant()
+      : url.startsWith(e.FITNESS_API)
+        ? Response.json(item)
+        : Response.json({}),
+  );
+  await linked(e);
+  const send = await chat(e);
+  let serial = 810;
+  const context = {
+    authorizing_integration_owners: { 1: "9" },
+    member: { user: { id: "9" }, permissions: String((1n << 50n) | 2048n) },
+  };
+  for (const name of ["activity", "laps", "splits"]) {
+    const options = commands.find((c) => c.name === name).options;
+    assert.ok(
+      options.some((o) => o.name === "private" && o.type === 5 && !o.required),
+    );
+    const reply = await send(
+      inChannel(name, { id: "314" }, { ...context, id: String(++serial) }),
+    );
+    assert.equal((await reply.json()).data.flags, 0);
+    const message = JSON.parse(calls.at(-1).body);
+    assert.equal(message.content, "https://www.strava.com/activities/314");
+    assert.doesNotMatch(
+      JSON.stringify(message),
+      /shoes|heart|126|route.png|Track/,
+    );
+    const detail = await send({
+      ...server,
+      type: 3,
+      id: String(++serial),
+      data: { custom_id: channelButton(message, "Open privately").custom_id },
+    });
+    assert.equal((await detail.json()).data.flags, 64);
+    assert.match(calls.at(-1).body, /Track/);
+  }
+  assert.equal(calls.filter((c) => c.url.startsWith(e.FITNESS_API)).length, 1);
+  await send(
+    inChannel("activity", { id: "856" }, { ...context, id: String(++serial) }),
+  );
+  assert.doesNotMatch(calls.at(-1).body, /activities\/|Track|856|314/);
 });

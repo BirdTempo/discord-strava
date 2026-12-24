@@ -81,7 +81,7 @@ For local integration tests with test apps, use separate random 32-byte hexadeci
 2. Open both install links. Verify that Discord offers the correct target. Use the personal link without server access.
 3. Enter `/pace help`. Verify that Discord marks the reply private.
 4. Use `/pace connect` with a test athlete. Verify the domain before you approve access.
-5. Use `/pace recent`. Select an activity. Check units, splits and a sensor chart.
+5. Use `/pace recent private:True`. Select an activity. Check units, splits and a sensor chart.
 6. Run `/pace status`. Enable private alerts. Check the next private activity link. Turn off alerts if necessary.
 7. Verify **Set up automatic posts** in a test channel. Check the destination before you enable it. Use **Stop automatic posts** after the test.
 8. Test a public meetup only in a dedicated test channel. Join from a second account. Verify that only the host can cancel.

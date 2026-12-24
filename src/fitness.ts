@@ -6,6 +6,8 @@ import { type Account, token, reconnect } from "./account.ts";
 export type Item = {
   id: string | number;
   name: string;
+  visibility?: string;
+  private?: boolean;
   athlete?: { id: string | number };
   map?: { summary_polyline?: string | null };
   sport_type: string;
@@ -39,6 +41,13 @@ export type Item = {
   member_count: number;
   description: string;
 };
+export function isPublicActivity(item: Item, account: Account) {
+  return (
+    item.visibility === "everyone" &&
+    item.private !== true &&
+    String(item.athlete?.id) === account.athlete
+  );
+}
 export type Distribution = {
   type: string;
   distribution_buckets: { min: number; max: number; time: number }[];

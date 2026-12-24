@@ -63,11 +63,24 @@ const date = str(
   undefined,
   25,
 );
+export const channelCommands = new Set([
+  "recent",
+  "activity",
+  "laps",
+  "splits",
+]);
+const privateOption = {
+  type: 5,
+  name: "private",
+  description:
+    "Select True for a private result. By default, a server channel receives the public activity link.",
+  required: false,
+};
 const cmd = (name: string, description: string, ...options: object[]) => ({
   type: 1,
   name,
   description,
-  options,
+  options: channelCommands.has(name) ? [...options, privateOption] : options,
 });
 // Discord allows 25 options per command or group. Checked 2026-12-23.
 export const commands = [
@@ -101,13 +114,27 @@ export const commands = [
   ),
   cmd(
     "recent",
-    "Browse your activities by date",
+    "Share the latest public link on this page with the channel. Select private for the full list.",
     page,
     str("before", "Only show activities before this UTC date (YYYY-MM-DD)"),
   ),
-  cmd("activity", "View an activity, pace, effort and equipment", id),
-  cmd("laps", "View recorded laps", id, page),
-  cmd("splits", "View distance splits in your preferred units", id, page),
+  cmd(
+    "activity",
+    "Share the public activity link with this channel. Select private for personal details.",
+    id,
+  ),
+  cmd(
+    "laps",
+    "Share the public activity link with this channel. Open laps privately.",
+    id,
+    page,
+  ),
+  cmd(
+    "splits",
+    "Share the public activity link with this channel. Open splits privately.",
+    id,
+    page,
+  ),
   cmd("zones", "View time in each activity zone", id),
   cmd(
     "stream",
@@ -190,6 +217,7 @@ export const commands = [
 export const command = {
   name: "pace",
   type: 1,
-  description: "Your private athlete tools and group meetups",
+  description:
+    "Share activity links, view private records and plan group meetups",
   options: commands,
 };

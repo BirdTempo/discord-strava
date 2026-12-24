@@ -2,6 +2,7 @@ import { routeMap } from "./map.ts";
 import { type Account } from "./account.ts";
 import {
   activity,
+  activityUrl,
   button,
   card,
   dateStamp,
@@ -17,6 +18,7 @@ import {
 import { Notice, validId } from "./core.ts";
 import {
   fitness,
+  isPublicActivity,
   type Item,
   type Distribution,
   type Series,
@@ -32,6 +34,69 @@ const lists: Record<string, string> = {
   clubs: "/athlete/clubs",
   segments: "/segments/starred",
 };
+function listQuery(page: number, before?: string) {
+  const query = new URLSearchParams({ page: String(page), per_page: "5" });
+  if (before) {
+    if (
+      !/^\d{4}-\d\d-\d\d$/.test(before) ||
+      !Number.isFinite(Date.parse(before)) ||
+      new Date(before).toISOString().slice(0, 10) !== before
+    )
+      throw new Notice("Use YYYY-MM-DD for the date.");
+    query.set("before", String(Date.parse(before) / 1000));
+  }
+  return query;
+}
+
+// Build public replies separately. Never forward a private card, its buttons or its map.
+export async function channelView(
+  env: Env,
+  a: Account,
+  cmd: string,
+  o: Args,
+): Promise<Reply> {
+  const get = fitness(env, a);
+  const page = Number(o.page || 1);
+  let id: string;
+  if (cmd === "recent") {
+    const items = await get<Item[]>(
+      lists.recent + "?" + listQuery(page, o.before),
+    );
+    const item = items.find((entry) => isPublicActivity(entry, a));
+    if (!item) return noChannelResult();
+    id = validId(item.id);
+  } else {
+    id = validId(o.id);
+    const item = await get("/activities/" + id);
+    if (!isPublicActivity(item, a) || String(item.id) !== id)
+      return noChannelResult();
+  }
+  const action = [
+    "personal",
+    a.uid,
+    cmd,
+    cmd === "recent" ? "" : id,
+    page,
+    o.before ?? "",
+  ].join(":");
+  return {
+    content: activityUrl(id),
+    allowed_mentions: { parse: [] },
+    embeds: [],
+    components: [{ type: 1, components: [button("Open privately", action)] }],
+  };
+}
+
+export function noChannelResult(): Reply {
+  return {
+    content:
+      "No public activity link available. Run the command with `private:True` to check your results.",
+    allowed_mentions: { parse: [] },
+    embeds: [],
+    components: [],
+  };
+}
+
 export async function browse(
   env: Env,
   a: Account,
@@ -101,16 +166,7 @@ export async function browse(
     );
   }
   if (cmd in lists || cmd === "routes" || cmd === "efforts") {
-    const query = new URLSearchParams({ page: String(page), per_page: "5" });
-    if (o.before) {
-      if (
-        !/^\d{4}-\d\d-\d\d$/.test(o.before) ||
-        !Number.isFinite(Date.parse(o.before)) ||
-        new Date(o.before).toISOString().slice(0, 10) !== o.before
-      )
-        throw new Notice("Use YYYY-MM-DD for the date.");
-      query.set("before", String(Date.parse(o.before) / 1000));
-    }
+    const query = listQuery(page, o.before);
     if (cmd === "efforts") {
       query.delete("page");
       query.set("per_page", "50");

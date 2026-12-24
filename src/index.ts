@@ -52,7 +52,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext) {
     await callback(env, req);
     return message(
       "Account connected",
-      "Return to Discord. Use /pace recent to view your activities.",
+      "Return to Discord. Use /pace recent private:True to view your activities privately.",
     );
   }
   return new Response(null, { status: 404 });

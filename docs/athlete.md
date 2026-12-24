@@ -4,6 +4,8 @@
 
 Use the [personal link](https://discord-personal-fitness.birdtempo.com/personal) for your account. Use the [server link](https://discord-personal-fitness.birdtempo.com/install) if you manage a server. The server link also adds the bot. It requests View Channel, Send Messages and Embed Links. Neither link requests access to message history.
 
+A manager can install Pacebird once for the server. Each member can then run `/pace connect` and authorize their own Strava account. Members need **Use Application Commands** in the channel. Each athlete needs a place within the [Strava app capacity](https://www.strava.com/settings/api). A personal connection does not add the bot to a server.
+
 Enter `/pace` in the Discord command menu. Select a command. Enter values in the fields that Discord shows. Replace all sample IDs and dates with your values.
 
 ## Choose access
@@ -50,7 +52,13 @@ If the status says **Paused**, check your server membership and the bot permissi
 
 ### Post one activity
 
-1. Run `/pace recent` in the destination channel. You can also select **Recent activities** from `/pace status`.
+Run `/pace recent` in a server channel to share the latest activity with **Everyone** visibility on that page. Discord can show a preview. Only you can use **Open privately** to see your full list and route map.
+
+In a server channel, `/pace activity`, `/pace laps` and `/pace splits` post the link for the public activity you select. Use **Open privately** to see the details. For private results from the start, select `private:True` or use a direct message. If Discord blocks a channel reply, Pacebird shows your result privately.
+
+To check a specific activity before you share it, use these steps.
+
+1. Run `/pace recent private:True` in the destination channel. You can also select **Recent activities** from `/pace status`.
 2. Select **Open 1**, **Open 2**, or the number of your activity. Check the private card.
 3. Select **Share to channel**. Pacebird posts the URL immediately.
 
@@ -82,12 +90,12 @@ Friends need permission to view the activity on Strava.
 - Use `/pace units system:imperial` to select miles and feet. Choose `metric` to use kilometers and meters.
 - Use `/pace stats sport:ride` for totals from Strava. Select **run**, **ride**, or **swim** to change the sport.
 - Use `/pace clubs` to list your memberships. The command does not list club members.
-- Use `/pace recent` for the latest route map. The map shows activity 1 on the current page if Strava supplies its GPS path.
+- Use `/pace recent private:True` for the latest route map. The map shows activity 1 on the current page if Strava supplies its GPS path.
 - Look for a green start and a coral finish. North is up. The caption gives the distance per square.
 - Select **View on Strava** for a street map. To share the activity yourself, [copy the link from Strava](https://support.strava.com/en-us/articles/15401717-how-do-i-get-and-share-links-from-strava).
-- Use `/pace recent before:2026-12-01` for activities before midnight UTC on that date. Use **Next** for older records.
-- Use `/pace activity id:123456789` for one activity. Copy the number from the activity URL or the recent list.
-- Use `/pace laps id:123456789` for device laps. Use `/pace splits id:123456789` for distance intervals.
+- Use `/pace recent before:2026-12-01 private:True` for activities before midnight UTC on that date. Use **Next** for older records.
+- Use `/pace activity id:123456789 private:True` for one activity. Copy the number from the activity URL or the recent list.
+- Use `/pace laps id:123456789 private:True` for device laps. Use `/pace splits id:123456789 private:True` for distance intervals.
 - Use `/pace zones id:123456789` for time in each zone. Strava must supply zone data.
 - Use `/pace stream id:123456789 sensor:heartrate` for a trace. Other choices include altitude, power, cadence, temperature, and speed.
 

@@ -1,6 +1,6 @@
 import { DeliveryError, discord } from "./discord.ts";
 import { account } from "./account.ts";
-import { fitness } from "./fitness.ts";
+import { fitness, isPublicActivity } from "./fitness.ts";
 import { channelMessage } from "./channel.ts";
 import { activityUrl, button, card, getLinkButton, link } from "./cards.ts";
 import { bytes, digest, hex, Notice, now, read, sql, validId } from "./core.ts";
@@ -11,7 +11,7 @@ const guide =
 const instructions = [
   "**Share with friends**",
   "1. Check who can see your activity and map on Strava.",
-  "2. Use `/pace recent` in your Discord channel. Open the activity. Select **Share to channel**. Discord can show a preview.",
+  "2. Use `/pace recent` in your Discord channel to share your latest public link. For a private list, select **private:True**.",
   "3. For automatic posts, use `/pace status` in the channel. Select **Set up automatic posts**.",
   "To copy the URL, use **Get link** or your browser’s address bar.",
   "",
@@ -159,21 +159,10 @@ async function automaticMessage(env: Env, uid: string, activity: string) {
   const a = await account(env, uid);
   if (!dest || !a) return;
   // The webhook has no visibility field. Require a matching public activity.
-  const record = await fitness(
-    env,
-    a,
-  )<{
-    id: string | number;
-    athlete?: { id: string | number };
-    visibility?: string;
-    private?: boolean;
-    start_date: string;
-  }>("/activities/" + activity);
+  const record = await fitness(env, a)("/activities/" + activity);
   if (
-    record.visibility !== "everyone" ||
-    record.private === true ||
+    !isPublicActivity(record, a) ||
     String(record.id) !== activity ||
-    String(record.athlete?.id) !== a.athlete ||
     !(Date.parse(record.start_date) >= dest.since * 1000)
   )
     return;
